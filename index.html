@@ -1486,6 +1486,9 @@ create policy "Allow anon read/write cdi_catalog"
                 activities: ["ดำเนินโครงการ/กิจกรรมหลัก"],
                 lockedDepartment: "กลุ่มงานส่งเสริมมาตรฐานการพัฒนาทรัพยากรบุคคล"
             }
+<<<<<<< HEAD
+        /
+=======
         ];
 
         // Dynamic Project Catalog & Supabase Runtime State (In-Memory Only, No localStorage)
@@ -1493,6 +1496,7 @@ create policy "Allow anon read/write cdi_catalog"
         let supabaseClient = null;
         let supabaseConfig = { url: '', anonKey: '' };
 
+>>>>>>> b652a1fb5ea40e825f299bb45edf764a34d4495e
         /**
          * ข้อมูลตัวอย่างเริ่มต้น (Mock Data) ที่สอดคล้องกับโครงการและกิจกรรมจริง
          */
@@ -1678,13 +1682,20 @@ create policy "Allow anon read/write cdi_catalog"
             lucide.createIcons();
             refreshAllViews();
 
+<<<<<<< HEAD
+            //            }
+=======
             // หากมีการตั้งค่า Supabase ไว้แล้ว ให้ทดลองดึงข้อมูลล่าสุดจากคลาวด์
             if (isSupabaseConfigured()) {
                 initSupabaseClient();
                 await pullAllFromSupabase(true);
             }
+>>>>>>> b652a1fb5ea40e825f299bb45edf764a34d4495e
         });
 
+<<<<<<< HEAD
+    
+=======
         /* =====================================================================
            SUPABASE CONNECTION, SYNC & SQL HELPERS (IN-MEMORY RUNTIME STATE)
         ===================================================================== */
@@ -1699,8 +1710,11 @@ create policy "Allow anon read/write cdi_catalog"
             if (urlInput) urlInput.value = supabaseConfig.url;
             if (keyInput) keyInput.value = supabaseConfig.anonKey;
             updateSupabaseStatusBadge();
+>>>>>>> b652a1fb5ea40e825f299bb45edf764a34d4495e
         }
 
+<<<<<<< HEAD
+=======
         function isSupabaseConfigured() {
             return Boolean(supabaseConfig.url && supabaseConfig.anonKey && window.supabase && typeof window.supabase.createClient === 'function');
         }
@@ -1798,6 +1812,7 @@ create policy "Allow anon read/write cdi_catalog"
             }
         }
 
+>>>>>>> b652a1fb5ea40e825f299bb45edf764a34d4495e
         function mapProjectToRow(p) {
             return {
                 id: p.id,
