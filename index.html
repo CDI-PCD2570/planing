@@ -40,12 +40,7 @@
     <!-- Chart.js via CDN -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     
-    <!-- Lucide Icons via CDN -->
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <!-- Supabase JS v2 via CDN -->
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-    <style>
         /* Custom Scrollbar & Smooth Transitions */
         html, body {
             font-family: 'Noto Sans Thai', sans-serif;
@@ -1240,12 +1235,7 @@
     ====================================================================== -->
     <script>
         /**
-         * คีย์สำหรับจัดเก็บข้อมูลใน LocalStorage
-         */
-        const STORAGE_KEY = 'create table public.planing'
-        const CATALOG_STORAGE_KEY = 'create table public.planing' 
-        const SUPABASE_CONFIG_KEY = 'sb_publishable_D2cGe9sOMkisjIStj-xTrQ_Tbkqm6jN'
-        /**
+    
          * รายชื่อ 7 กลุ่มงานหลักของสถาบันการพัฒนาชุมชน กรมการพัฒนาชุมชน
          */
         const DEPARTMENTS = [
@@ -1368,163 +1358,7 @@
                 activities: ["ดำเนินโครงการ/กิจกรรมหลัก"],
                 lockedDepartment: "กลุ่มงานส่งเสริมมาตรฐานการพัฒนาทรัพยากรบุคคล"
             }
-        // Dynamic Project Catalog loaded from LocalStorage / Supabase
-        ];
-
-        let PROJECT_CATALOG = [];
-        let supabaseClient = null;
-        let supabaseConfig = { url: '', anonKey: '' };
-
-        /**
-         
-        let barChartInstance = null;
-        let donutChartInstance = null;
-
-        /**
-         * เริ่มต้นการทำงานเมื่อโหลดหน้าเว็บเสร็จสมบูรณ์
-         */
-        window.addEventListener('DOMContentLoaded', async () => {
-            loadSupabaseConfigFromStorage();
-            loadCatalogFromStorage();
-            populateProjectDropdowns();
-            handleProjectCascade('inline');
-            handleProjectCascade('modal');
-            renderSettingsActivityList();
-            loadProjectsFromStorage();
-            setDefaultFormDates();
-            lucide.createIcons();
-            refreshAllViews();
-
-            // หากมีการตั้งค่า Supabase ไว้แล้ว ให้ทดลองดึงข้อมูลล่าสุดจากคลาวด์โดยไม่ขัดจังหวะการทำงานแบบออฟไลน์
-            if (isSupabaseConfigured()) {
-                initSupabaseClient();
-                await pullAllFromSupabase(true);
-            }
-        });
-
-        /* =====================================================================
-           SUPABASE CONNECTION, SYNC & SQL HELPERS
-        ===================================================================== */
-        function loadSupabaseConfigFromStorage() {
-            try {
-                const raw = localStorage.getItem(SUPABASE_CONFIG_KEY);
-                if (raw) {
-                    const parsed = JSON.parse(raw);
-                    supabaseConfig = {
-                        url: (parsed.url || '').trim(),
-                        anonKey: (parsed.anonKey || '').trim()
-                    };
-                }
-            } catch (e) {
-                console.error('Error loading Supabase config:', e);
-            }
-
-            const urlInput = document.getElementById('supabase-url-input');
-            const keyInput = document.getElementById('supabase-anon-key-input');
-            if (urlInput) urlInput.value = supabaseConfig.url;
-            if (keyInput) keyInput.value = supabaseConfig.anonKey;
-            updateSupabaseStatusBadge();
-        }
-
-        function isSupabaseConfigured() {
-            return Boolean(supabaseConfig.url && supabaseConfig.anonKey && window.supabase && typeof window.supabase.createClient === 'function');
-        }
-
-        function initSupabaseClient() {
-            if (!isSupabaseConfigured()) {
-                supabaseClient = null;
-                updateSupabaseStatusBadge();
-                return null;
-            }
-            try {
-                supabaseClient = window.supabase.createClient(supabaseConfig.url, supabaseConfig.anonKey);
-                updateSupabaseStatusBadge('connected', 'เชื่อมต่อ Supabase แล้ว');
-                return supabaseClient;
-            } catch (e) {
-                console.error('Failed to create Supabase client:', e);
-                supabaseClient = null;
-                updateSupabaseStatusBadge('error', 'ตั้งค่า Supabase ไม่ถูกต้อง');
-                return null;
-            }
-        }
-
-        function updateSupabaseStatusBadge(mode = null, customLabel = null) {
-            const pill = document.getElementById('supabase-status-pill');
-            const dot = document.getElementById('supabase-status-dot');
-            const text = document.getElementById('supabase-status-text');
-            if (!pill || !dot || !text) return;
-
-            const activeMode = mode || (supabaseClient ? 'connected' : 'local');
-
-            if (activeMode === 'connected') {
-                pill.className = 'self-start sm:self-center inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-200 border border-emerald-400/40 shrink-0';
-                dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
-                text.textContent = customLabel || 'เชื่อมต่อ Supabase แล้ว';
-            } else if (activeMode === 'error') {
-                pill.className = 'self-start sm:self-center inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-rose-500/20 text-rose-200 border border-rose-400/40 shrink-0';
-                dot.className = 'w-2 h-2 rounded-full bg-rose-400';
-                text.textContent = customLabel || 'เชื่อมต่อล้มเหลว';
-            } else {
-                pill.className = 'self-start sm:self-center inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700 shrink-0';
-                dot.className = 'w-2 h-2 rounded-full bg-slate-400';
-                text.textContent = customLabel || 'โหมด LocalStorage';
-            }
-        }
-
-        function handleSaveSupabaseConfig(event) {
-            event.preventDefault();
-            const urlVal = (document.getElementById('supabase-url-input')?.value || '').trim().replace(/\/+$/, '');
-            const keyVal = (document.getElementById('supabase-anon-key-input')?.value || '').trim();
-
-            supabaseConfig = { url: urlVal, anonKey: keyVal };
-            try {
-                localStorage.setItem(SUPABASE_CONFIG_KEY, JSON.stringify(supabaseConfig));
-            } catch (e) {
-                console.error('Error saving Supabase config:', e);
-            }
-
-            if (!urlVal || !keyVal) {
-                supabaseClient = null;
-                updateSupabaseStatusBadge('local', 'โหมด LocalStorage');
-                showToast('ล้างค่า Supabase แล้ว ระบบจะทำงานผ่าน LocalStorage', 'info');
-                return;
-            }
-
-            initSupabaseClient();
-            showToast('บันทึกการตั้งค่า Supabase เรียบร้อยแล้ว', 'success');
-        }
-
-        async function testSupabaseConnection() {
-            const urlVal = (document.getElementById('supabase-url-input')?.value || '').trim().replace(/\/+$/, '');
-            const keyVal = (document.getElementById('supabase-anon-key-input')?.value || '').trim();
-
-            if (!urlVal || !keyVal) {
-                showToast('กรุณากรอก Supabase Project URL และ Anon Key ก่อนทดสอบ', 'error');
-                return;
-            }
-
-            supabaseConfig = { url: urlVal, anonKey: keyVal };
-            const client = initSupabaseClient();
-            if (!client) {
-                showToast('ไม่สามารถสร้างไคลเอนต์ Supabase ได้', 'error');
-                return;
-            }
-
-            try {
-                const { error } = await client.from('cdi_projects').select('id').limit(1);
-                if (error) {
-                    updateSupabaseStatusBadge('error', 'ตรวจสอบตารางใน Supabase');
-                    showToast(`เชื่อมต่อได้ แต่พบข้อผิดพลาด: ${error.message}`, 'error');
-                    return;
-                }
-                updateSupabaseStatusBadge('connected', 'เชื่อมต่อสำเร็จ');
-                showToast('ทดสอบการเชื่อมต่อ Supabase สำเร็จ พร้อมใช้งาน!', 'success');
-            } catch (err) {
-                updateSupabaseStatusBadge('error', 'เชื่อมต่อล้มเหลว');
-                showToast(`ไม่สามารถเชื่อมต่อ Supabase ได้: ${err.message || err}`, 'error');
-            }
-        }
-
+    
         function mapProjectToRow(p) {
             return {
                 id: p.id,
@@ -1577,150 +1411,7 @@
                 }));
         }
 
-        async function syncProjectToSupabase(projectObj) {
-            if (!supabaseClient) return;
-            try {
-                const { error } = await supabaseClient
-                    .from('cdi_projects')
-                    .upsert(mapProjectToRow(projectObj), { onConflict: 'id' });
-                if (error) {
-                    console.error('Supabase upsert project error:', error);
-                    showToast(`บันทึก LocalStorage แล้ว แต่ซิงค์โครงการไม่สำเร็จ: ${error.message}`, 'error');
-                }
-            } catch (e) {
-                console.error('Supabase syncProjectToSupabase exception:', e);
-            }
-        }
-
-        async function deleteProjectFromSupabase(projectId) {
-            if (!supabaseClient) return;
-            try {
-                const { error } = await supabaseClient
-                    .from('cdi_projects')
-                    .delete()
-                    .eq('id', projectId);
-                if (error) {
-                    console.error('Supabase delete project error:', error);
-                    showToast(`ลบใน LocalStorage แล้ว แต่ลบบน Supabase ไม่สำเร็จ: ${error.message}`, 'error');
-                }
-            } catch (e) {
-                console.error('Supabase deleteProjectFromSupabase exception:', e);
-            }
-        }
-
-        async function syncCatalogToSupabase() {
-            if (!supabaseClient) return;
-            try {
-                const rows = mapCatalogToRows(PROJECT_CATALOG);
-                const { error } = await supabaseClient
-                    .from('cdi_catalog')
-                    .upsert(rows, { onConflict: 'project' });
-                if (error) {
-                    console.error('Supabase upsert catalog error:', error);
-                    showToast(`บันทึก LocalStorage แล้ว แต่ซิงค์โครงการ/กิจกรรมไม่สำเร็จ: ${error.message}`, 'error');
-                }
-            } catch (e) {
-                console.error('Supabase syncCatalogToSupabase exception:', e);
-            }
-        }
-
-        async function pushAllToSupabase() {
-            if (!supabaseClient && !initSupabaseClient()) {
-                showToast('กรุณาบันทึก Supabase Project URL และ Anon Key ก่อนซิงค์ข้อมูล', 'error');
-                return;
-            }
-
-            try {
-                const projectRows = projects.map(mapProjectToRow);
-                const catalogRows = mapCatalogToRows(PROJECT_CATALOG);
-
-                if (projectRows.length > 0) {
-                    const { error: projErr } = await supabaseClient
-                        .from('cdi_projects')
-                        .upsert(projectRows, { onConflict: 'id' });
-                    if (projErr) throw projErr;
-                }
-
-                if (catalogRows.length > 0) {
-                    const { error: catErr } = await supabaseClient
-                        .from('cdi_catalog')
-                        .upsert(catalogRows, { onConflict: 'project' });
-                    if (catErr) throw catErr;
-                }
-
-                updateSupabaseStatusBadge('connected', 'ซิงค์ขึ้นคลาวด์แล้ว');
-                showToast(`ซิงค์ข้อมูลขึ้น Supabase สำเร็จ (${projects.length} รายการ, ${PROJECT_CATALOG.length} โครงการ)`, 'success');
-            } catch (err) {
-                updateSupabaseStatusBadge('error', 'ซิงค์ล้มเหลว');
-                showToast(`ซิงค์ข้อมูลขึ้น Supabase ไม่สำเร็จ: ${err.message || err}`, 'error');
-            }
-        }
-
-        async function pullAllFromSupabase(silent = false) {
-            if (!supabaseClient && !initSupabaseClient()) {
-                if (!silent) showToast('กรุณาบันทึก Supabase Project URL และ Anon Key ก่อนดึงข้อมูล', 'error');
-                return;
-            }
-
-            try {
-                const [{ data: projData, error: projErr }, { data: catData, error: catErr }] = await Promise.all([
-                    supabaseClient.from('cdi_projects').select('*'),
-                    supabaseClient.from('cdi_catalog').select('*')
-                ]);
-
-                if (projErr) throw projErr;
-                if (catErr) throw catErr;
-
-                if (Array.isArray(catData) && catData.length > 0) {
-                    PROJECT_CATALOG = mapRowsToCatalog(catData);
-                    saveCatalogToStorage();
-                    populateProjectDropdowns();
-                    handleProjectCascade('inline');
-                    handleProjectCascade('modal');
-                    renderSettingsActivityList();
-                }
-
-                if (Array.isArray(projData) && projData.length > 0) {
-                    projects = projData.map(mapRowToProject);
-                    saveProjectsToStorage();
-                    refreshAllViews();
-                }
-
-                updateSupabaseStatusBadge('connected', 'เชื่อมต่อ Supabase แล้ว');
-                if (!silent) {
-                    showToast(`ดึงข้อมูลล่าสุดจาก Supabase สำเร็จ (${projects.length} รายการ)`, 'success');
-                }
-            } catch (err) {
-                if (!silent) {
-                    updateSupabaseStatusBadge('error', 'ดึงข้อมูลล้มเหลว');
-                    showToast(`ดึงข้อมูลจาก Supabase ไม่สำเร็จ: ${err.message || err}`, 'error');
-                } else {
-                    console.warn('Silent Supabase pull fallback to LocalStorage:', err.message || err);
-                }
-            }
-        }
-
-        function copySupabaseSQL() {
-            const sqlEl = document.getElementById('supabase-sql-code');
-            const sqlText = sqlEl ? sqlEl.textContent : '';
-            if (!sqlText) return;
-
-            try {
-                const textarea = document.createElement('textarea');
-                textarea.value = sqlText;
-                textarea.setAttribute('readonly', '');
-                textarea.style.position = 'absolute';
-                textarea.style.left = '-9999px';
-                document.body.appendChild(textarea);
-                textarea.select();
-                document.execCommand('copy');
-                document.body.removeChild(textarea);
-                showToast('คัดลอกสคริปต์ SQL สำหรับ Supabase เรียบร้อยแล้ว', 'success');
-            } catch (e) {
-                showToast('ไม่สามารถคัดลอกข้อความอัตโนมัติได้ กรุณาคัดลอกด้วยตนเอง', 'error');
-            }
-        }
-
+      
         /* =====================================================================
            CATALOG STORAGE & BACKEND SETTINGS LOGIC
         ===================================================================== */
@@ -1749,15 +1440,7 @@
             }
         }
 
-        function resetCatalogToDefault() {
-            PROJECT_CATALOG = JSON.parse(JSON.stringify(DEFAULT_PROJECT_CATALOG));
-            saveCatalogToStorage();
-            syncCatalogToSupabase();
-            populateProjectDropdowns();
-            handleProjectCascade('inline');
-            handleProjectCascade('modal');
-            renderSettingsActivityList();
-            showToast('รีเซ็ตข้อมูลโครงการและกิจกรรมเป็นค่าเริ่มต้นแล้ว', 'info');
+
         }
 
         function renderSettingsActivityList() {
@@ -1837,11 +1520,8 @@
                 return;
             }
 
-            if (errEl) errEl.classList.add('hidden');
-            catalogItem.activities.push(newActName);
-            saveCatalogToStorage();
-            syncCatalogToSupabase();
-
+          
+          
             // Sync all dropdowns immediately so external users can select it right away
             const currentInlineProj = document.getElementById('inline-title')?.value;
             const currentModalProj = document.getElementById('modal-title')?.value;
@@ -1868,9 +1548,7 @@
             const catalogItem = PROJECT_CATALOG.find(item => item.project === projectSelect.value);
             if (!catalogItem || catalogItem.activities.length <= 1) return;
 
-            const removed = catalogItem.activities.splice(activityIndex, 1);
-            saveCatalogToStorage();
-            syncCatalogToSupabase();
+        
 
             const currentInlineProj = document.getElementById('inline-title')?.value;
             const currentModalProj = document.getElementById('modal-title')?.value;
@@ -1912,9 +1590,7 @@
                 activities: [firstAct],
                 lockedDepartment: deptName
             });
-            saveCatalogToStorage();
-            syncCatalogToSupabase();
-
+          
             populateProjectDropdowns();
             document.getElementById('settings-project-select').value = projName;
             renderSettingsActivityList();
@@ -2057,10 +1733,7 @@
             projects = JSON.parse(JSON.stringify(DEFAULT_MOCK_DATA));
             saveProjectsToStorage();
 
-            PROJECT_CATALOG = JSON.parse(JSON.stringify(DEFAULT_PROJECT_CATALOG));
-            saveCatalogToStorage();
-            syncCatalogToSupabase();
-
+        
             populateProjectDropdowns();
             handleProjectCascade('inline');
             handleProjectCascade('modal');
@@ -2847,11 +2520,7 @@
                         details: detailsVal,
                         history: [newHistoryEntry, ...(prev.history || [])]
                     };
-                    projects[idx] = updatedItem;
-                    saveProjectsToStorage();
-                    syncProjectToSupabase(updatedItem);
-                    showToast('อัปเดตข้อมูลโครงการและกิจกรรมเรียบร้อยแล้ว', 'success');
-                }
+                
             } else {
                 // Create new project
                 const newId = 'PRJ-' + String(Date.now()).slice(-5);
@@ -2877,10 +2546,8 @@
                         }
                     ]
                 };
-                projects.unshift(newProject);
-                saveProjectsToStorage();
-                syncProjectToSupabase(newProject);
-                showToast('บันทึกข้อมูลโครงการและกิจกรรมสำเร็จ', 'success');
+            
+
             }
 
             refreshAllViews();
@@ -2964,14 +2631,7 @@
             document.getElementById('detail-modal').classList.add('hidden');
         }
 
-        function deleteProject(projectId) {
-            projects = projects.filter(p => p.id !== projectId);
-            saveProjectsToStorage();
-            deleteProjectFromSupabase(projectId);
-            closeDetailModal();
-            refreshAllViews();
-            showToast('ลบรายการข้อมูลออกจากระบบแล้ว', 'info');
-        }
+    
 
         /* =====================================================================
            EXPORT TO CSV (UTF-8 WITH BOM FOR THAI EXCEL COMPATIBILITY)
