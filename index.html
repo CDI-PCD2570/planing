@@ -179,7 +179,7 @@ body.is-staff .guest-only { display: none !important; }
                         <i data-lucide="list-checks" class="w-4 h-4"></i>
                         รายการติดตามงาน
                     </button>
-                    <button onclick="switchTab('form')" id="nav-form" class="staff-only nav-btn px-4 py-2.5 min-h-[44px] rounded-xl text-sm font-medium transition-all flex items-center gap-2 text-slate-300 hover:bg-navy-800 hover:text-white">
+                    <button onclick="switchTab('form')" id="nav-form" class="nav-btn px-4 py-2.5 min-h-[44px] rounded-xl text-sm font-medium transition-all flex items-center gap-2 text-slate-300 hover:bg-navy-800 hover:text-white">
                         <i data-lucide="file-plus-2" class="w-4 h-4"></i>
                         กรอกแบบฟอร์ม
                     </button>
@@ -214,7 +214,7 @@ body.is-staff .guest-only { display: none !important; }
                 <i data-lucide="list-checks" class="w-4 h-4 shrink-0"></i>
                 รายการติดตามงาน
             </button>
-            <button onclick="switchTab('form'); toggleMobileMenu()" id="mob-nav-form" class="staff-only w-full text-left px-4 py-3 min-h-[46px] rounded-xl text-sm font-medium flex items-center gap-3 text-slate-300 hover:bg-navy-800">
+            <button onclick="switchTab('form'); toggleMobileMenu()" id="mob-nav-form" class="w-full text-left px-4 py-3 min-h-[46px] rounded-xl text-sm font-medium flex items-center gap-3 text-slate-300 hover:bg-navy-800">
                 <i data-lucide="file-plus-2" class="w-4 h-4 shrink-0"></i>
                 กรอกแบบฟอร์ม
             </button>
@@ -770,7 +770,7 @@ body.is-staff .guest-only { display: none !important; }
                             <label for="inline-details" class="block text-sm font-semibold text-slate-700 mb-1.5">
                                 รายละเอียดผลการดำเนินงาน / ปัญหาและอุปสรรค
                             </label>
-                            <textarea id="inline-details" rows="4" placeholder="อธิบายผลสำเร็จที่เกิดขึ้น กิจกรรมที่ดำเนินการไปแล้ว รวมถึงปัญหาอุปสรรคหรือข้อเสนอแนะ (ถ้ามี)..." class="w-full px-3.5 sm:px-4 py-3 bg-slate-50 border border-slate-300 rounded-xl text-base sm:text-sm focus:bg-white focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none transition-all"></textarea>
+                            <textarea id="inline-details" rows="4" maxlength="5000" placeholder="อธิบายผลสำเร็จที่เกิดขึ้น กิจกรรมที่ดำเนินการไปแล้ว รวมถึงปัญหาอุปสรรคหรือข้อเสนอแนะ (ถ้ามี)..." class="w-full px-3.5 sm:px-4 py-3 bg-slate-50 border border-slate-300 rounded-xl text-base sm:text-sm focus:bg-white focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none transition-all"></textarea>
                         </div>
 
                         <!-- Submit Buttons -->
@@ -1553,8 +1553,7 @@ function setStaff(value) {
     document.body.classList.toggle('is-staff', value);
     if (value) return;
     closeFormModal();
-    const locked = ['form', 'settings'].some(v => !document.getElementById(`view-${v}`).classList.contains('hidden'));
-    if (locked) switchTab('dashboard');
+    if (!document.getElementById('view-settings').classList.contains('hidden')) switchTab('dashboard');
 }
 
 function requireStaff() {
@@ -1938,7 +1937,7 @@ function refreshAllViews() {
    NAVIGATION & TABS LOGIC
 ===================================================================== */
 function switchTab(tabName) {
-    if ((tabName === 'form' || tabName === 'settings') && !requireStaff()) return;
+    if (tabName === 'settings' && !requireStaff()) return;
     const views = ['dashboard', 'tracking', 'form', 'settings'];
     views.forEach(v => {
         const active = v === tabName;
