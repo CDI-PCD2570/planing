@@ -149,6 +149,36 @@ select:disabled {
 /* สิทธิ์การแสดงผล: ซ่อนเครื่องมือแก้ไขเมื่อยังไม่เข้าสู่ระบบ (การบังคับสิทธิ์จริงอยู่ที่ RLS) */
 body:not(.is-staff) .staff-only,
 body.is-staff .guest-only { display: none !important; }
+
+/* แถบเมนูล่าง: มือถือและแท็บเล็ต */
+.bottom-nav {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+    background: #fff; border-top: 1px solid #e2e8f0;
+    box-shadow: 0 -4px 16px rgba(9, 26, 50, 0.10);
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+}
+.bottom-nav-inner {
+    display: grid; grid-template-columns: 1fr 1fr 1.5fr 1fr; gap: 6px;
+    max-width: 640px; margin: 0 auto;
+}
+.bottom-item, .bottom-primary {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    min-height: 56px; min-width: 0; border-radius: 14px;
+    font-size: 11px; font-weight: 600; line-height: 1.3; white-space: nowrap;
+}
+.bottom-item { color: #64748b; }
+.bottom-item svg { width: 22px; height: 22px; }
+.bottom-item.is-active { color: #0f766e; background: #f0fdfa; }
+.bottom-primary {
+    color: #fff; background: linear-gradient(135deg, #14b8a6, #0f766e);
+    box-shadow: 0 6px 14px rgba(13, 148, 136, 0.35); font-size: 12px;
+}
+.bottom-primary svg { width: 24px; height: 24px; }
+.bottom-primary.is-active { background: #0f294a; box-shadow: 0 0 0 3px #5eead4; }
+@media (max-width: 1023.98px) {
+    body { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+}
+@media print { body { padding-bottom: 0; } }
 </style>
 </head>
 <body class="text-slate-800 antialiased min-h-screen flex flex-col overflow-x-hidden">
@@ -190,37 +220,13 @@ body.is-staff .guest-only { display: none !important; }
 
                 <!-- Login / Logout -->
                 <div class="flex items-center gap-2 ml-auto lg:ml-3 mr-1 lg:mr-0 shrink-0">
-                    <button type="button" onclick="openLoginModal()" class="guest-only px-3.5 py-2 min-h-[40px] rounded-xl text-sm font-medium bg-white/10 hover:bg-white/20 text-white">เข้าสู่ระบบ</button>
+                    <button type="button" onclick="switchTab('settings')" class="guest-only hidden lg:flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl text-sm font-medium bg-white/10 hover:bg-white/20 text-white">
+                        <i data-lucide="settings" class="w-4 h-4"></i>
+                        ตั้งค่า
+                    </button>
                     <button type="button" onclick="logout()" id="logout-btn" class="staff-only px-3.5 py-2 min-h-[40px] rounded-xl text-sm font-medium border border-white/20 text-slate-200 hover:bg-white/10">ออกจากระบบ</button>
                 </div>
-
-                <!-- Mobile & Tablet Menu Button -->
-                <div class="flex lg:hidden">
-                    <button type="button" onclick="toggleMobileMenu()" aria-label="เปิดเมนูนำทาง" class="p-2.5 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-slate-300 hover:text-white hover:bg-navy-800 focus:outline-none">
-                        <i data-lucide="menu" id="mobile-menu-icon" class="w-6 h-6"></i>
-                    </button>
-                </div>
             </div>
-        </div>
-
-        <!-- Mobile & Tablet Dropdown Navigation -->
-        <div id="mobile-menu" class="hidden lg:hidden bg-navy-900 border-t border-navy-800 px-3 sm:px-6 pt-2.5 pb-4 space-y-1.5 shadow-xl">
-            <button onclick="switchTab('dashboard'); toggleMobileMenu()" id="mob-nav-dashboard" class="w-full text-left px-4 py-3 min-h-[46px] rounded-xl text-sm font-medium flex items-center gap-3 bg-teal-600 text-white">
-                <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i>
-                แดชบอร์ดภาพรวม
-            </button>
-            <button onclick="switchTab('tracking'); toggleMobileMenu()" id="mob-nav-tracking" class="w-full text-left px-4 py-3 min-h-[46px] rounded-xl text-sm font-medium flex items-center gap-3 text-slate-300 hover:bg-navy-800">
-                <i data-lucide="list-checks" class="w-4 h-4 shrink-0"></i>
-                รายการติดตามงาน
-            </button>
-            <button onclick="switchTab('form'); toggleMobileMenu()" id="mob-nav-form" class="w-full text-left px-4 py-3 min-h-[46px] rounded-xl text-sm font-medium flex items-center gap-3 text-slate-300 hover:bg-navy-800">
-                <i data-lucide="file-plus-2" class="w-4 h-4 shrink-0"></i>
-                กรอกแบบฟอร์ม
-            </button>
-            <button onclick="switchTab('settings'); toggleMobileMenu()" id="mob-nav-settings" class="staff-only w-full text-left px-4 py-3 min-h-[46px] rounded-xl text-sm font-medium flex items-center gap-3 text-slate-300 hover:bg-navy-800">
-                <i data-lucide="settings" class="w-4 h-4 shrink-0"></i>
-                ตั้งค่าหลังบ้าน
-            </button>
         </div>
     </nav>
 
@@ -1235,6 +1241,24 @@ body.is-staff .guest-only { display: none !important; }
     <!-- =====================================================================
          7. TOAST NOTIFICATION CONTAINER
     ====================================================================== -->
+    <!-- แถบเมนูล่าง (มือถือ / แท็บเล็ต) -->
+    <nav class="bottom-nav no-print lg:hidden" aria-label="เมนูหลัก">
+        <div class="bottom-nav-inner">
+            <button type="button" id="mob-nav-dashboard" onclick="switchTab('dashboard')" class="bottom-item is-active">
+                <i data-lucide="layout-dashboard"></i><span>แดชบอร์ด</span>
+            </button>
+            <button type="button" id="mob-nav-tracking" onclick="switchTab('tracking')" class="bottom-item">
+                <i data-lucide="list-checks"></i><span>ติดตามงาน</span>
+            </button>
+            <button type="button" id="mob-nav-form" onclick="switchTab('form')" class="bottom-primary">
+                <i data-lucide="file-plus-2"></i><span>กรอกแบบฟอร์ม</span>
+            </button>
+            <button type="button" id="mob-nav-settings" onclick="switchTab('settings')" class="bottom-item">
+                <i data-lucide="settings"></i><span>ตั้งค่า</span>
+            </button>
+        </div>
+    </nav>
+
     <!-- LOGIN MODAL -->
     <div id="login-modal" class="no-print fixed inset-0 z-50 hidden flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="login-heading">
         <div class="absolute inset-0 bg-navy-950/60 backdrop-blur-sm" onclick="closeLoginModal()"></div>
@@ -1254,7 +1278,7 @@ body.is-staff .guest-only { display: none !important; }
         </form>
     </div>
 
-    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+    <div id="toast-container" class="fixed bottom-28 lg:bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
     <!-- ลำดับการโหลดสำคัญ: config -> data -> db -> app -->
     <script>
@@ -1541,6 +1565,7 @@ let PROJECT_CATALOG = [];
 let barChartInstance = null;
 let donutChartInstance = null;
 let isStaff = false;
+let pendingTab = null;
 
 /* =====================================================================
    LOGIN
@@ -1565,6 +1590,7 @@ function openLoginModal() {
 }
 
 function closeLoginModal() {
+    pendingTab = null;
     document.getElementById('login-modal').classList.add('hidden');
     document.getElementById('login-password').value = '';
 }
@@ -1585,7 +1611,9 @@ async function handleLogin(event) {
             throw new Error('บัญชีนี้ยังไม่ได้รับสิทธิ์เจ้าหน้าที่');
         }
         setStaff(true);
+        const next = pendingTab;
         closeLoginModal();
+        if (next) switchTab(next);
         showToast('เข้าสู่ระบบแล้ว', 'success');
     } catch (e) {
         errEl.textContent = e.message === 'Invalid login credentials' ? 'อีเมลหรือรหัสผ่านไม่ถูกต้อง' : e.message;
@@ -1934,16 +1962,18 @@ function refreshAllViews() {
    NAVIGATION & TABS LOGIC
 ===================================================================== */
 function switchTab(tabName) {
-    if (tabName === 'settings' && !requireStaff()) return;
+    if (tabName === 'settings' && !requireStaff()) {
+        pendingTab = tabName; // เปิดหน้านี้ต่อหลังล็อกอินสำเร็จ
+        return;
+    }
     const views = ['dashboard', 'tracking', 'form', 'settings'];
     views.forEach(v => {
         const active = v === tabName;
         document.getElementById(`view-${v}`).classList.toggle('hidden', !active);
-        [`nav-${v}`, `mob-nav-${v}`].forEach(id => {
-            const btn = document.getElementById(id);
-            ['bg-teal-600', 'text-white'].forEach(c => btn.classList.toggle(c, active));
-            ['text-slate-300', 'hover:bg-navy-800'].forEach(c => btn.classList.toggle(c, !active));
-        });
+        const top = document.getElementById(`nav-${v}`);
+        ['bg-teal-600', 'text-white'].forEach(c => top.classList.toggle(c, active));
+        ['text-slate-300', 'hover:bg-navy-800'].forEach(c => top.classList.toggle(c, !active));
+        document.getElementById(`mob-nav-${v}`).classList.toggle('is-active', active);
     });
 
     if (tabName === 'dashboard') {
@@ -1954,11 +1984,6 @@ function switchTab(tabName) {
         renderSettingsActivityList();
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
-}
-
-function toggleMobileMenu() {
-    const menu = document.getElementById('mobile-menu');
-    menu.classList.toggle('hidden');
 }
 
 /* =====================================================================
