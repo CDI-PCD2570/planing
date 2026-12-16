@@ -42,6 +42,7 @@
     
     <!-- Lucide Icons via CDN -->
     <script src="https://unpkg.com/lucide@latest"></script>
+
     <!-- Supabase JS v2 via CDN -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
@@ -903,7 +904,7 @@
 
                             <div>
                                 <label for="settings-new-project-first-act" class="block text-sm font-semibold text-slate-700 mb-1.5">
-                                    กิจกรรมเริ่มต้นภายใต้โครงการ <span class="text-rose-500"></span>
+                                    กิจกรรมเริ่มต้นภายใต้โครงการ <span class="text-rose-500">*</span>
                                 </label>
                                 <input type="text" id="settings-new-project-first-act" placeholder="ระบุชื่อกิจกรรมแรกของโครงการ..." class="w-full px-3.5 sm:px-4 py-2.5 min-h-[44px] bg-slate-50 border border-slate-300 rounded-xl text-base sm:text-sm focus:bg-white focus:ring-2 focus:ring-teal-500 outline-none transition-all">
                             </div>
@@ -922,6 +923,129 @@
                     </form>
                 </div>
             </div>
+
+            <!-- Supabase Cloud Database Connection & Sync Panel -->
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+                <div class="bg-gradient-to-r from-navy-950 via-navy-900 to-teal-800 px-4 sm:px-6 py-4 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex items-center gap-3">
+                        <div class="p-2 bg-emerald-500/20 border border-emerald-400/30 rounded-xl text-emerald-300 shrink-0">
+                            <i data-lucide="database" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-sm sm:text-base font-bold">การเชื่อมต่อฐานข้อมูล Supabase (Cloud Persistence)</h3>
+                            <p class="text-xs text-slate-300">จัดเก็บและซิงค์ข้อมูลโครงการ กิจกรรม และรายงานความคืบหน้าบนคลาวด์ Supabase (ทำงานผ่านหน่วยความจำชั่วคราวในเซสชันปัจจุบันเมื่อยังไม่เชื่อมต่อ)</p>
+                        </div>
+                    </div>
+                    <span id="supabase-status-pill" class="self-start sm:self-center inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700 shrink-0">
+                        <span id="supabase-status-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+                        <span id="supabase-status-text">ยังไม่เชื่อมต่อ Supabase</span>
+                    </span>
+                </div>
+
+                <div class="p-4 sm:p-6 space-y-6">
+                    <!-- Supabase URL & Anon Key Inputs -->
+                    <form id="supabase-config-form" onsubmit="handleSaveSupabaseConfig(event)" class="space-y-4">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label for="supabase-url-input" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                                    Supabase Project URL <span class="text-rose-500">*</span>
+                                </label>
+                                <input type="url" id="supabase-url-input" placeholder="https://xxxxxxxxxxxx.supabase.co" class="w-full px-3.5 sm:px-4 py-2.5 min-h-[44px] bg-slate-50 border border-slate-300 rounded-xl text-base sm:text-sm focus:bg-white focus:ring-2 focus:ring-teal-500 outline-none transition-all">
+                            </div>
+
+                            <div>
+                                <label for="supabase-anon-key-input" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                                    Supabase Anon / Public Key <span class="text-rose-500">*</span>
+                                </label>
+                                <input type="password" id="supabase-anon-key-input" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." class="w-full px-3.5 sm:px-4 py-2.5 min-h-[44px] bg-slate-50 border border-slate-300 rounded-xl text-base sm:text-sm focus:bg-white focus:ring-2 focus:ring-teal-500 outline-none transition-all">
+                            </div>
+                        </div>
+
+                        <!-- Action Buttons: Save, Test Connection, Push to Cloud, Pull from Cloud -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-1">
+                            <button type="submit" class="w-full justify-center px-4 py-2.5 min-h-[44px] bg-navy-900 hover:bg-navy-950 text-white font-heading font-semibold rounded-xl text-sm transition-colors flex items-center gap-2 shadow-sm">
+                                <i data-lucide="save" class="w-4 h-4 text-teal-400 shrink-0"></i>
+                                <span>บันทึกการตั้งค่า</span>
+                            </button>
+
+                            <button type="button" onclick="testSupabaseConnection()" class="w-full justify-center px-4 py-2.5 min-h-[44px] bg-white hover:bg-slate-50 text-navy-900 border border-slate-300 font-semibold rounded-xl text-sm transition-colors flex items-center gap-2 shadow-sm">
+                                <i data-lucide="activity" class="w-4 h-4 text-teal-600 shrink-0"></i>
+                                <span>ทดสอบการเชื่อมต่อ</span>
+                            </button>
+
+                            <button type="button" onclick="pushAllToSupabase()" class="w-full justify-center px-4 py-2.5 min-h-[44px] bg-teal-600 hover:bg-teal-700 text-white font-semibold rounded-xl text-sm transition-colors flex items-center gap-2 shadow-sm">
+                                <i data-lucide="upload-cloud" class="w-4 h-4 shrink-0"></i>
+                                <span>ซิงค์ข้อมูลขึ้น Supabase</span>
+                            </button>
+
+                            <button type="button" onclick="pullAllFromSupabase()" class="w-full justify-center px-4 py-2.5 min-h-[44px] bg-sky-600 hover:bg-sky-700 text-white font-semibold rounded-xl text-sm transition-colors flex items-center gap-2 shadow-sm">
+                                <i data-lucide="download-cloud" class="w-4 h-4 shrink-0"></i>
+                                <span>ดึงข้อมูลจาก Supabase</span>
+                            </button>
+                        </div>
+                    </form>
+
+                    <!-- SQL Schema Setup Box with One-Click Copy -->
+                    <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200/90 space-y-3">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div>
+                                <h4 class="text-sm font-bold text-navy-900 flex items-center gap-1.5">
+                                    <i data-lucide="file-code-2" class="w-4 h-4 text-teal-600"></i>
+                                    <span>สคริปต์ SQL สำหรับสร้างตารางใน Supabase SQL Editor</span>
+                                </h4>
+                                <p class="text-xs text-slate-500 mt-0.5">คัดลอกโค้ดด้านล่างไปรันในเมนู SQL Editor ของโปรเจกต์ Supabase เพื่อสร้างตาราง <code class="text-navy-900 font-semibold">cdi_projects</code> และ <code class="text-navy-900 font-semibold">cdi_catalog</code> พร้อมนโยบาย RLS</p>
+                            </div>
+                            <button type="button" onclick="copySupabaseSQL()" class="self-start sm:self-center px-3.5 py-2 min-h-[40px] bg-white hover:bg-teal-50 text-navy-900 hover:text-teal-800 border border-slate-300 hover:border-teal-300 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 shrink-0 shadow-sm">
+                                <i data-lucide="copy" class="w-3.5 h-3.5 text-teal-600"></i>
+                                <span>คัดลอก SQL</span>
+                            </button>
+                        </div>
+
+                        <pre id="supabase-sql-code" class="p-3.5 bg-navy-950 text-slate-100 rounded-xl text-xs overflow-x-auto leading-relaxed font-mono border border-navy-800">-- 1. สร้างตารางเก็บรายการติดตามโครงการและกิจกรรม (cdi_projects)
+create table if not exists public.cdi_projects (
+  id text primary key,
+  title text not null,
+  activity text not null default '',
+  department text not null,
+  updated_at text not null,
+  progress_stage text not null,
+  status text not null,
+  execution_type text default '',
+  closing_type text default '',
+  details text default '',
+  history jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+-- 2. สร้างตารางเก็บโครงสร้างโครงการและกิจกรรม (cdi_catalog)
+create table if not exists public.cdi_catalog (
+  project text primary key,
+  activities jsonb not null default '[]'::jsonb,
+  locked_department text,
+  sort_order integer not null default 0,
+  updated_at timestamptz not null default now()
+);
+
+-- 3. เปิดใช้งาน Row Level Security (RLS) และกำหนดสิทธิ์การอ่าน/เขียนสำหรับแอปพลิเคชัน
+alter table public.cdi_projects enable row level security;
+alter table public.cdi_catalog enable row level security;
+
+drop policy if exists "Allow anon read/write cdi_projects" on public.cdi_projects;
+create policy "Allow anon read/write cdi_projects"
+  on public.cdi_projects
+  for all
+  to anon, authenticated
+  using (true)
+  with check (true);
+
+drop policy if exists "Allow anon read/write cdi_catalog" on public.cdi_catalog;
+create policy "Allow anon read/write cdi_catalog"
+  on public.cdi_catalog
+  for all
+  to anon, authenticated
+  using (true)
+  with check (true);</pre>
+                    </div>
                 </div>
             </div>
         </section>
@@ -1240,7 +1364,6 @@
     ====================================================================== -->
     <script>
         /**
-                 /**
          * รายชื่อ 7 กลุ่มงานหลักของสถาบันการพัฒนาชุมชน กรมการพัฒนาชุมชน
          */
         const DEPARTMENTS = [
@@ -1363,15 +1486,180 @@
                 activities: ["ดำเนินโครงการ/กิจกรรมหลัก"],
                 lockedDepartment: "กลุ่มงานส่งเสริมมาตรฐานการพัฒนาทรัพยากรบุคคล"
             }
-        // Dynamic Project Catalog loaded from LocalStorage / Supabase
         ];
 
+        // Dynamic Project Catalog & Supabase Runtime State (In-Memory Only, No localStorage)
         let PROJECT_CATALOG = [];
         let supabaseClient = null;
         let supabaseConfig = { url: '', anonKey: '' };
 
         /**
-         
+         * ข้อมูลตัวอย่างเริ่มต้น (Mock Data) ที่สอดคล้องกับโครงการและกิจกรรมจริง
+         */
+        const DEFAULT_MOCK_DATA = [
+            {
+                id: "PRJ-10001",
+                title: "สร้างนักทรัพยากรบุคคลรุ่นใหม่สู่พลังการขับเคลื่อน (HRD NEXT GEN)",
+                activity: "เติมพลังนักทรัพยากรบุคคลรุ่นใหม่ (HRD Power Up)",
+                department: "กลุ่มงานส่งเสริมมาตรฐานการพัฒนาทรัพยากรบุคคล",
+                updatedAt: "2026-12-12",
+                progressStage: "6. อยู่ระหว่างดำเนินโครงการ/กิจกรรม",
+                status: "กำลังดำเนินการ",
+                executionType: "ยืมเงิน",
+                closingType: "",
+                details: "ดำเนินการคัดเลือกกลุ่มเป้าหมายและจัดเตรียมหลักสูตรอบรมเชิงปฏิบัติการเรียบร้อยแล้ว อยู่ระหว่างจัดกิจกรรมรุ่นที่ 1",
+                history: [
+                    {
+                        date: "2026-12-12",
+                        status: "กำลังดำเนินการ",
+                        stage: "6. อยู่ระหว่างดำเนินโครงการ/กิจกรรม",
+                        note: "อนุมัติยืมเงินทดรองราชการและเริ่มจัดอบรมเชิงปฏิบัติการ"
+                    }
+                ]
+            },
+            {
+                id: "PRJ-10002",
+                title: "พัฒนามาตรฐานระบบการจัดการความรู้สากล (ISO)",
+                activity: "ขอรับประเมินระบบการจัดการความรู้ ตามมาตรฐาน ISO 30401 : 2018",
+                department: "กลุ่มงานจัดการความรู้",
+                updatedAt: "2026-12-10",
+                progressStage: "7. เสร็จสมบูรณ์",
+                status: "เสร็จสิ้น",
+                executionType: "จ้างดำเนินงาน",
+                closingType: "บันทึกผลการดำเนินงานในระบบ BPM",
+                details: "ผ่านการตรวจประเมินมาตรฐานระบบการจัดการความรู้สากล ISO 30401 : 2018 และบันทึกผลในระบบ BPM เรียบร้อยแล้ว",
+                history: [
+                    {
+                        date: "2026-12-10",
+                        status: "เสร็จสิ้น",
+                        stage: "7. เสร็จสมบูรณ์",
+                        note: "ปิดงานและบันทึกผลการดำเนินงานในระบบ BPM เรียบร้อย"
+                    }
+                ]
+            },
+            {
+                id: "PRJ-10003",
+                title: "Resilience & Smart Community Sandbox : พัฒนาศักยภาพพัฒนากรยุคใหม่ ขับเคลื่อนพื้นที่ยืดหยุ่น สู่ความยั่งยืน",
+                activity: "Mini Sandbox Action (ปฏิบัติการทดลองในพื้นที่จริง)",
+                department: "ศูนย์วิทยบริการ",
+                updatedAt: "2026-12-08",
+                progressStage: "5. อนุมัติแล้ว",
+                status: "กำลังดำเนินการ",
+                executionType: "ยืมเงิน",
+                closingType: "",
+                details: "ได้รับอนุมัติโครงการและพื้นที่นำร่อง Sandbox จำนวน 4 ภูมิภาค เตรียมลงพื้นที่ปฏิบัติการทดลอง",
+                history: [
+                    {
+                        date: "2026-12-08",
+                        status: "กำลังดำเนินการ",
+                        stage: "5. อนุมัติแล้ว",
+                        note: "ผู้บริหารลงนามอนุมัติโครงการแล้ว"
+                    }
+                ]
+            },
+            {
+                id: "PRJ-10004",
+                title: "พัฒนานโยบายและแผนงานสถาบันการพัฒนาชุมชน",
+                activity: "ประชุมเชิงปฏิบัติการจัดทำยุทธศาสตร์พัฒนาทรัพยากรบุคคลกรมการพัฒนาชุมชน",
+                department: "กลุ่มงานประสานแผนและยุทธศาสตร์",
+                updatedAt: "2026-12-05",
+                progressStage: "4. อยู่ระหว่างตรวจสอบภายใน",
+                status: "กำลังดำเนินการ",
+                executionType: "จัดซื้อ/จัดจ้าง",
+                closingType: "",
+                details: "ส่งร่างคำขออนุมัติจัดประชุมเชิงปฏิบัติการให้กลุ่มงานตรวจสอบภายในตรวจสอบความถูกต้องของเอกสารงบประมาณ",
+                history: [
+                    {
+                        date: "2026-12-05",
+                        status: "กำลังดำเนินการ",
+                        stage: "4. อยู่ระหว่างตรวจสอบภายใน",
+                        note: "ส่งเอกสารตรวจสอบภายในเรียบร้อย"
+                    }
+                ]
+            },
+            {
+                id: "PRJ-10005",
+                title: "พัฒนาระบบติดตามการเรียนรู้เพื่อพัฒนาข้าราชการใหม่ (CDD New Officer Tracking System : CNOTS)",
+                activity: "จัดทำระบบติดตามการเรียนรู้เพื่อพัฒนาข้าราชการใหม่ (CDD New Officer Tracking System : CNOTS)",
+                department: "วิทยาลัยการพัฒนาชุมชน",
+                updatedAt: "2026-12-03",
+                progressStage: "3. อยู่ระหว่างขอดำเนินการ",
+                status: "กำลังดำเนินการ",
+                executionType: "จัดซื้อ/จัดจ้าง",
+                closingType: "",
+                details: "อยู่ระหว่างจัดทำขอบเขตของงาน (TOR) และเสนออนุมัติจัดจ้างพัฒนาระบบติดตามการเรียนรู้ข้าราชการใหม่",
+                history: [
+                    {
+                        date: "2026-12-03",
+                        status: "กำลังดำเนินการ",
+                        stage: "3. อยู่ระหว่างขอดำเนินการ",
+                        note: "จัดทำร่าง TOR และเสนอขออนุมัติดำเนินการ"
+                    }
+                ]
+            },
+            {
+                id: "PRJ-10006",
+                title: "โครงการพัฒนาประสิทธิภาพด้านการวิจัยและนวัตกรรมงานพัฒนาชุมชน (Gov Lab & R&D)",
+                activity: "ฝึกอบรมเพิ่มประสิทธิภาพด้านการวิจัยงานพัฒนาชุมชน และนวัตกรรมภาครัฐในการพัฒนาคุณภาพชีวิตของประชาชน (Government Innovation Lab : Gov Lab)",
+                department: "กลุ่มงานวิจัยและพัฒนา",
+                updatedAt: "2026-12-01",
+                progressStage: "1. เสนอ กง.ปสผ.",
+                status: "รอดำเนินการ",
+                executionType: "",
+                closingType: "",
+                details: "จัดทำโครงร่างโครงการ Gov Lab เสนอ กง.ปสผ. เพื่อพิจารณากลั่นกรองแผนงานและงบประมาณ",
+                history: [
+                    {
+                        date: "2026-12-01",
+                        status: "รอดำเนินการ",
+                        stage: "1. เสนอ กง.ปสผ.",
+                        note: "เสนอโครงการเข้าสู่ระบบกลั่นกรอง กง.ปสผ."
+                    }
+                ]
+            },
+            {
+                id: "PRJ-10007",
+                title: "ส่งเสริมการจัดการความรู้และทักษะในงานพัฒนาชุมชน (KM Market & KM Award)",
+                activity: "ตลาดนัดความรู้เพื่อการพัฒนาสู่องค์กรแห่งการเรียนรู้ (KM Market)",
+                department: "กลุ่มงานจัดการความรู้",
+                updatedAt: "2026-11-28",
+                progressStage: "2. กลุ่มงานรับคืน/แก้ไข",
+                status: "ล่าช้ากว่าแผน",
+                executionType: "",
+                closingType: "",
+                details: "ปรับปรุงรายละเอียดตัวชี้วัดและประมาณการค่าใช้จ่ายการจัดนิทรรศการตามข้อเสนอแนะของ กง.ปสผ.",
+                history: [
+                    {
+                        date: "2026-11-28",
+                        status: "ล่าช้ากว่าแผน",
+                        stage: "2. กลุ่มงานรับคืน/แก้ไข",
+                        note: "รับคืนเอกสารเพื่อปรับปรุงรายละเอียดงบประมาณ"
+                    }
+                ]
+            }
+        ];
+        
+        /**
+         * ขั้นตอนระดับความคืบหน้า 8 ระดับ และค่าเปอร์เซ็นต์สำหรับคำนวณกราฟ/แถบแสดงผล
+         */
+        const PROGRESS_STAGES = [
+            { label: '1. เสนอ กง.ปสผ.', percent: 15, defaultStatus: 'รอดำเนินการ' },
+            { label: '2. กลุ่มงานรับคืน/แก้ไข', percent: 20, defaultStatus: 'ล่าช้ากว่าแผน' },
+            { label: '3. อยู่ระหว่างขอดำเนินการ', percent: 35, defaultStatus: 'กำลังดำเนินการ' },
+            { label: '4. อยู่ระหว่างตรวจสอบภายใน', percent: 50, defaultStatus: 'กำลังดำเนินการ' },
+            { label: '5. อนุมัติแล้ว', percent: 65, defaultStatus: 'กำลังดำเนินการ' },
+            { label: '6. อยู่ระหว่างดำเนินโครงการ/กิจกรรม', percent: 80, defaultStatus: 'กำลังดำเนินการ' },
+            { label: '7. เสร็จสมบูรณ์', percent: 100, defaultStatus: 'เสร็จสิ้น' },
+            { label: '8. ชะลอ/ยกเลิก', percent: 0, defaultStatus: 'ล่าช้ากว่าแผน' }
+        ];
+
+        function getStagePercent(stageLabel) {
+            const found = PROGRESS_STAGES.find(s => s.label === stageLabel);
+            return found ? found.percent : 0;
+        }
+
+        // Global Application State
+        let projects = [];
         let barChartInstance = null;
         let donutChartInstance = null;
 
@@ -1379,18 +1667,18 @@
          * เริ่มต้นการทำงานเมื่อโหลดหน้าเว็บเสร็จสมบูรณ์
          */
         window.addEventListener('DOMContentLoaded', async () => {
-            loadSupabaseConfigFromStorage();
-            loadCatalogFromStorage();
+            initSupabaseConfigState();
+            loadDefaultCatalogInMemory();
             populateProjectDropdowns();
             handleProjectCascade('inline');
             handleProjectCascade('modal');
             renderSettingsActivityList();
-            loadProjectsFromStorage();
+            loadDefaultProjectsInMemory();
             setDefaultFormDates();
             lucide.createIcons();
             refreshAllViews();
 
-            // หากมีการตั้งค่า Supabase ไว้แล้ว ให้ทดลองดึงข้อมูลล่าสุดจากคลาวด์โดยไม่ขัดจังหวะการทำงานแบบออฟไลน์
+            // หากมีการตั้งค่า Supabase ไว้แล้ว ให้ทดลองดึงข้อมูลล่าสุดจากคลาวด์
             if (isSupabaseConfigured()) {
                 initSupabaseClient();
                 await pullAllFromSupabase(true);
@@ -1398,21 +1686,13 @@
         });
 
         /* =====================================================================
-           SUPABASE CONNECTION, SYNC & SQL HELPERS
+           SUPABASE CONNECTION, SYNC & SQL HELPERS (IN-MEMORY RUNTIME STATE)
         ===================================================================== */
-        function loadSupabaseConfigFromStorage() {
-            try {
-                const raw = localStorage.getItem(SUPABASE_CONFIG_KEY);
-                if (raw) {
-                    const parsed = JSON.parse(raw);
-                    supabaseConfig = {
-                        url: (parsed.url || '').trim(),
-                        anonKey: (parsed.anonKey || '').trim()
-                    };
-                }
-            } catch (e) {
-                console.error('Error loading Supabase config:', e);
-            }
+        function initSupabaseConfigState() {
+            supabaseConfig = {
+                url: (supabaseConfig.url || '').trim(),
+                anonKey: (supabaseConfig.anonKey || '').trim()
+            };
 
             const urlInput = document.getElementById('supabase-url-input');
             const keyInput = document.getElementById('supabase-anon-key-input');
@@ -1449,7 +1729,7 @@
             const text = document.getElementById('supabase-status-text');
             if (!pill || !dot || !text) return;
 
-            const activeMode = mode || (supabaseClient ? 'connected' : 'local');
+            const activeMode = mode || (supabaseClient ? 'connected' : 'disconnected');
 
             if (activeMode === 'connected') {
                 pill.className = 'self-start sm:self-center inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-200 border border-emerald-400/40 shrink-0';
@@ -1462,31 +1742,29 @@
             } else {
                 pill.className = 'self-start sm:self-center inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700 shrink-0';
                 dot.className = 'w-2 h-2 rounded-full bg-slate-400';
-                text.textContent = customLabel || 'โหมด LocalStorage';
+                text.textContent = customLabel || 'ยังไม่เชื่อมต่อ Supabase';
             }
         }
 
-        function handleSaveSupabaseConfig(event) {
+        async function handleSaveSupabaseConfig(event) {
             event.preventDefault();
             const urlVal = (document.getElementById('supabase-url-input')?.value || '').trim().replace(/\/+$/, '');
             const keyVal = (document.getElementById('supabase-anon-key-input')?.value || '').trim();
 
             supabaseConfig = { url: urlVal, anonKey: keyVal };
-            try {
-                localStorage.setItem(SUPABASE_CONFIG_KEY, JSON.stringify(supabaseConfig));
-            } catch (e) {
-                console.error('Error saving Supabase config:', e);
-            }
 
             if (!urlVal || !keyVal) {
                 supabaseClient = null;
-                updateSupabaseStatusBadge('local', 'โหมด LocalStorage');
-                showToast('ล้างค่า Supabase แล้ว ระบบจะทำงานผ่าน LocalStorage', 'info');
+                updateSupabaseStatusBadge('disconnected', 'ยังไม่เชื่อมต่อ Supabase');
+                showToast('ล้างค่าการเชื่อมต่อ Supabase ในเซสชันปัจจุบันแล้ว', 'info');
                 return;
             }
 
-            initSupabaseClient();
-            showToast('บันทึกการตั้งค่า Supabase เรียบร้อยแล้ว', 'success');
+            const client = initSupabaseClient();
+            if (client) {
+                showToast('บันทึกการตั้งค่า Supabase ในหน่วยความจำเรียบร้อย กำลังซิงค์ข้อมูล...', 'success');
+                await pullAllFromSupabase(true);
+            }
         }
 
         async function testSupabaseConnection() {
@@ -1580,7 +1858,7 @@
                     .upsert(mapProjectToRow(projectObj), { onConflict: 'id' });
                 if (error) {
                     console.error('Supabase upsert project error:', error);
-                    showToast(`บันทึก LocalStorage แล้ว แต่ซิงค์โครงการไม่สำเร็จ: ${error.message}`, 'error');
+                    showToast(`อัปเดตในระบบแล้ว แต่ซิงค์โครงการไม่สำเร็จ: ${error.message}`, 'error');
                 }
             } catch (e) {
                 console.error('Supabase syncProjectToSupabase exception:', e);
@@ -1596,7 +1874,7 @@
                     .eq('id', projectId);
                 if (error) {
                     console.error('Supabase delete project error:', error);
-                    showToast(`ลบใน LocalStorage แล้ว แต่ลบบน Supabase ไม่สำเร็จ: ${error.message}`, 'error');
+                    showToast(`ลบในระบบแล้ว แต่ลบบน Supabase ไม่สำเร็จ: ${error.message}`, 'error');
                 }
             } catch (e) {
                 console.error('Supabase deleteProjectFromSupabase exception:', e);
@@ -1612,7 +1890,7 @@
                     .upsert(rows, { onConflict: 'project' });
                 if (error) {
                     console.error('Supabase upsert catalog error:', error);
-                    showToast(`บันทึก LocalStorage แล้ว แต่ซิงค์โครงการ/กิจกรรมไม่สำเร็จ: ${error.message}`, 'error');
+                    showToast(`อัปเดตในระบบแล้ว แต่ซิงค์โครงการ/กิจกรรมไม่สำเร็จ: ${error.message}`, 'error');
                 }
             } catch (e) {
                 console.error('Supabase syncCatalogToSupabase exception:', e);
@@ -1621,7 +1899,7 @@
 
         async function pushAllToSupabase() {
             if (!supabaseClient && !initSupabaseClient()) {
-                showToast('กรุณาบันทึก Supabase Project URL และ Anon Key ก่อนซิงค์ข้อมูล', 'error');
+                showToast('กรุณากรอกและบันทึก Supabase Project URL และ Anon Key ก่อนซิงค์ข้อมูล', 'error');
                 return;
             }
 
@@ -1653,7 +1931,7 @@
 
         async function pullAllFromSupabase(silent = false) {
             if (!supabaseClient && !initSupabaseClient()) {
-                if (!silent) showToast('กรุณาบันทึก Supabase Project URL และ Anon Key ก่อนดึงข้อมูล', 'error');
+                if (!silent) showToast('กรุณากรอก Supabase Project URL และ Anon Key ก่อนดึงข้อมูล', 'error');
                 return;
             }
 
@@ -1668,16 +1946,14 @@
 
                 if (Array.isArray(catData) && catData.length > 0) {
                     PROJECT_CATALOG = mapRowsToCatalog(catData);
-                    saveCatalogToStorage();
                     populateProjectDropdowns();
                     handleProjectCascade('inline');
                     handleProjectCascade('modal');
                     renderSettingsActivityList();
                 }
 
-                if (Array.isArray(projData) && projData.length > 0) {
+                if (Array.isArray(projData)) {
                     projects = projData.map(mapRowToProject);
-                    saveProjectsToStorage();
                     refreshAllViews();
                 }
 
@@ -1690,7 +1966,7 @@
                     updateSupabaseStatusBadge('error', 'ดึงข้อมูลล้มเหลว');
                     showToast(`ดึงข้อมูลจาก Supabase ไม่สำเร็จ: ${err.message || err}`, 'error');
                 } else {
-                    console.warn('Silent Supabase pull fallback to LocalStorage:', err.message || err);
+                    console.warn('Silent Supabase pull fallback to in-memory state:', err.message || err);
                 }
             }
         }
@@ -1717,42 +1993,20 @@
         }
 
         /* =====================================================================
-           CATALOG STORAGE & BACKEND SETTINGS LOGIC
+           CATALOG IN-MEMORY STATE & BACKEND SETTINGS LOGIC
         ===================================================================== */
-        function loadCatalogFromStorage() {
-            try {
-                const stored = localStorage.getItem(CATALOG_STORAGE_KEY);
-                if (stored) {
-                    const parsed = JSON.parse(stored);
-                    if (Array.isArray(parsed) && parsed.length > 0) {
-                        PROJECT_CATALOG = parsed;
-                        return;
-                    }
-                }
-            } catch (e) {
-                console.error('Error reading Catalog from LocalStorage:', e);
-            }
+        function loadDefaultCatalogInMemory() {
             PROJECT_CATALOG = JSON.parse(JSON.stringify(DEFAULT_PROJECT_CATALOG));
-            saveCatalogToStorage();
-        }
-
-        function saveCatalogToStorage() {
-            try {
-                localStorage.setItem(CATALOG_STORAGE_KEY, JSON.stringify(PROJECT_CATALOG));
-            } catch (e) {
-                console.error('Error saving Catalog to LocalStorage:', e);
-            }
         }
 
         function resetCatalogToDefault() {
-            PROJECT_CATALOG = JSON.parse(JSON.stringify(DEFAULT_PROJECT_CATALOG));
-            saveCatalogToStorage();
+            loadDefaultCatalogInMemory();
             syncCatalogToSupabase();
             populateProjectDropdowns();
             handleProjectCascade('inline');
             handleProjectCascade('modal');
             renderSettingsActivityList();
-            showToast('รีเซ็ตข้อมูลโครงการและกิจกรรมเป็นค่าเริ่มต้นแล้ว', 'info');
+            showToast('รีเซ็ตข้อมูลโครงการและกิจกรรมเป็นค่าเริ่มต้นในระบบแล้ว', 'info');
         }
 
         function renderSettingsActivityList() {
@@ -1834,7 +2088,6 @@
 
             if (errEl) errEl.classList.add('hidden');
             catalogItem.activities.push(newActName);
-            saveCatalogToStorage();
             syncCatalogToSupabase();
 
             // Sync all dropdowns immediately so external users can select it right away
@@ -1864,7 +2117,6 @@
             if (!catalogItem || catalogItem.activities.length <= 1) return;
 
             const removed = catalogItem.activities.splice(activityIndex, 1);
-            saveCatalogToStorage();
             syncCatalogToSupabase();
 
             const currentInlineProj = document.getElementById('inline-title')?.value;
@@ -1907,7 +2159,6 @@
                 activities: [firstAct],
                 lockedDepartment: deptName
             });
-            saveCatalogToStorage();
             syncCatalogToSupabase();
 
             populateProjectDropdowns();
@@ -1925,143 +2176,29 @@
            CASCADING DROPDOWNS & AUTO-LOCK DEPARTMENT LOGIC
         ===================================================================== */
         /**
-         * เติมรายการโครงการทั้งหมดลงใน Dropdown ทั้งฟอร์ม Inline, Modal และ Settings
+         * โหลดข้อมูลตัวอย่างเริ่มต้นลงในหน่วยความจำ (In-Memory)
          */
-        function populateProjectDropdowns() {
-            const optionsHTML = PROJECT_CATALOG.map(item =>
-                `<option value="${escapeHTML(item.project)}">${escapeHTML(item.project)}</option>`
-            ).join('');
-
-            ['inline-title', 'modal-title', 'settings-project-select'].forEach(selectId => {
-                const el = document.getElementById(selectId);
-                if (!el) return;
-                const prevVal = el.value;
-                el.innerHTML = optionsHTML;
-                if (prevVal && Array.from(el.options).some(opt => opt.value === prevVal)) {
-                    el.value = prevVal;
-                }
-            });
-        }
-
-        /**
-         * จัดการเมื่อมีการเปลี่ยน "ชื่อรายการ / โครงการ"
-         * - อัปเดตตัวเลือกในช่อง "กิจกรรม" ให้ตรงกับโครงการนั้น
-         * - ตั้งค่า "กลุ่มงานที่รับผิดชอบ" และล็อคช่องอัตโนมัติหากโครงการมีกลุ่มงานกำหนดไว้
-         */
-        function handleProjectCascade(prefix, preferredActivity = null, preferredDept = null) {
-            const projectSelect = document.getElementById(`${prefix}-title`);
-            const activitySelect = document.getElementById(`${prefix}-activity`);
-            const deptSelect = document.getElementById(`${prefix}-dept`);
-            const lockBadge = document.getElementById(`${prefix}-dept-lock-badge`);
-            const lockNote = document.getElementById(`${prefix}-dept-lock-note`);
-
-            if (!projectSelect || !activitySelect || !deptSelect) return;
-
-            const selectedProjectName = projectSelect.value;
-            const catalogItem = PROJECT_CATALOG.find(item => item.project === selectedProjectName);
-
-            // 1. Populate Activity Dropdown
-            const activities = catalogItem && Array.isArray(catalogItem.activities) && catalogItem.activities.length > 0
-                ? catalogItem.activities
-                : ["ดำเนินโครงการ/กิจกรรมหลัก"];
-
-            activitySelect.innerHTML = activities.map(act =>
-                `<option value="${escapeHTML(act)}">${escapeHTML(act)}</option>`
-            ).join('');
-
-            // If editing an existing record and its activity is not in catalog, append it safely
-            if (preferredActivity) {
-                const exists = activities.includes(preferredActivity);
-                if (!exists) {
-                    const opt = document.createElement('option');
-                    opt.value = preferredActivity;
-                    opt.textContent = preferredActivity;
-                    activitySelect.appendChild(opt);
-                }
-                activitySelect.value = preferredActivity;
-            }
-
-            // 2. Auto-select & Lock/Unlock Responsible Department
-            if (catalogItem && catalogItem.lockedDepartment) {
-                deptSelect.value = catalogItem.lockedDepartment;
-                deptSelect.disabled = true;
-                if (lockBadge) lockBadge.classList.remove('hidden');
-                if (lockNote) lockNote.classList.remove('hidden');
-            } else {
-                deptSelect.disabled = false;
-                if (preferredDept) {
-                    deptSelect.value = preferredDept;
-                }
-                if (lockBadge) lockBadge.classList.add('hidden');
-                if (lockNote) lockNote.classList.add('hidden');
-            }
-
-            lucide.createIcons();
-        }
-
-        /**
-         * ยืนยันการล็อคกลุ่มงานที่รับผิดชอบเมื่อมีการเลือกกิจกรรม
-         */
-        function handleActivityCascade(prefix) {
-            const projectSelect = document.getElementById(`${prefix}-title`);
-            const deptSelect = document.getElementById(`${prefix}-dept`);
-            if (!projectSelect || !deptSelect) return;
-
-            const catalogItem = PROJECT_CATALOG.find(item => item.project === projectSelect.value);
-            if (catalogItem && catalogItem.lockedDepartment) {
-                deptSelect.value = catalogItem.lockedDepartment;
-                deptSelect.disabled = true;
-            }
-        }
-
-        /**
-         * โหลดข้อมูลจาก LocalStorage หรือใช้ Mock Data หากยังไม่มีข้อมูล
-         */
-        function loadProjectsFromStorage() {
-            try {
-                const stored = localStorage.getItem(STORAGE_KEY);
-                if (stored) {
-                    const parsed = JSON.parse(stored);
-                    if (Array.isArray(parsed) && parsed.length > 0) {
-                        projects = parsed;
-                        return;
-                    }
-                }
-            } catch (e) {
-                console.error('Error reading LocalStorage:', e);
-            }
+        function loadDefaultProjectsInMemory() {
             projects = JSON.parse(JSON.stringify(DEFAULT_MOCK_DATA));
-            saveProjectsToStorage();
         }
 
         /**
-         * บันทึกข้อมูลลง LocalStorage
-         */
-        function saveProjectsToStorage() {
-            try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
-            } catch (e) {
-                console.error('Error saving to LocalStorage:', e);
-            }
-        }
-
-        /**
-         * รีเซ็ตข้อมูลกลับเป็นชุดตัวอย่างเริ่มต้น (ทั้งรายการติดตามงานและโครงการ/กิจกรรม)
+         * รีเซ็ตข้อมูลกลับเป็นชุดตัวอย่างเริ่มต้นในหน่วยความจำ (ทั้งรายการติดตามงานและโครงการ/กิจกรรม)
          */
         function resetToDefaultData() {
-            projects = JSON.parse(JSON.stringify(DEFAULT_MOCK_DATA));
-            saveProjectsToStorage();
-
-            PROJECT_CATALOG = JSON.parse(JSON.stringify(DEFAULT_PROJECT_CATALOG));
-            saveCatalogToStorage();
+            loadDefaultProjectsInMemory();
+            loadDefaultCatalogInMemory();
             syncCatalogToSupabase();
+            if (supabaseClient) {
+                pushAllToSupabase();
+            }
 
             populateProjectDropdowns();
             handleProjectCascade('inline');
             handleProjectCascade('modal');
             renderSettingsActivityList();
             refreshAllViews();
-            showToast('คืนค่าข้อมูลตัวอย่างเริ่มต้นเรียบร้อยแล้ว', 'info');
+            showToast('คืนค่าข้อมูลตัวอย่างเริ่มต้นในหน่วยความจำเรียบร้อยแล้ว', 'info');
         }
 
         /**
@@ -2843,7 +2980,6 @@
                         history: [newHistoryEntry, ...(prev.history || [])]
                     };
                     projects[idx] = updatedItem;
-                    saveProjectsToStorage();
                     syncProjectToSupabase(updatedItem);
                     showToast('อัปเดตข้อมูลโครงการและกิจกรรมเรียบร้อยแล้ว', 'success');
                 }
@@ -2873,7 +3009,6 @@
                     ]
                 };
                 projects.unshift(newProject);
-                saveProjectsToStorage();
                 syncProjectToSupabase(newProject);
                 showToast('บันทึกข้อมูลโครงการและกิจกรรมสำเร็จ', 'success');
             }
@@ -2961,7 +3096,6 @@
 
         function deleteProject(projectId) {
             projects = projects.filter(p => p.id !== projectId);
-            saveProjectsToStorage();
             deleteProjectFromSupabase(projectId);
             closeDetailModal();
             refreshAllViews();
