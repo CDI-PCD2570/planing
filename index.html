@@ -144,6 +144,10 @@ select:disabled {
         break-inside: avoid;
     }
 }
+
+/* สิทธิ์การแสดงผล: ซ่อนเครื่องมือแก้ไขเมื่อยังไม่เข้าสู่ระบบ (การบังคับสิทธิ์จริงอยู่ที่ RLS) */
+body:not(.is-staff) .staff-only,
+body.is-staff .guest-only { display: none !important; }
 </style>
 </head>
 <body class="text-slate-800 antialiased min-h-screen flex flex-col overflow-x-hidden">
@@ -175,14 +179,20 @@ select:disabled {
                         <i data-lucide="list-checks" class="w-4 h-4"></i>
                         รายการติดตามงาน
                     </button>
-                    <button onclick="switchTab('form')" id="nav-form" class="nav-btn px-4 py-2.5 min-h-[44px] rounded-xl text-sm font-medium transition-all flex items-center gap-2 text-slate-300 hover:bg-navy-800 hover:text-white">
+                    <button onclick="switchTab('form')" id="nav-form" class="staff-only nav-btn px-4 py-2.5 min-h-[44px] rounded-xl text-sm font-medium transition-all flex items-center gap-2 text-slate-300 hover:bg-navy-800 hover:text-white">
                         <i data-lucide="file-plus-2" class="w-4 h-4"></i>
                         กรอกแบบฟอร์ม
                     </button>
-                    <button onclick="switchTab('settings')" id="nav-settings" class="nav-btn px-4 py-2.5 min-h-[44px] rounded-xl text-sm font-medium transition-all flex items-center gap-2 text-slate-300 hover:bg-navy-800 hover:text-white">
+                    <button onclick="switchTab('settings')" id="nav-settings" class="staff-only nav-btn px-4 py-2.5 min-h-[44px] rounded-xl text-sm font-medium transition-all flex items-center gap-2 text-slate-300 hover:bg-navy-800 hover:text-white">
                         <i data-lucide="settings" class="w-4 h-4"></i>
                         ตั้งค่าหลังบ้าน
                     </button>
+                </div>
+
+                <!-- Login / Logout -->
+                <div class="flex items-center gap-2 ml-auto lg:ml-3 mr-1 lg:mr-0 shrink-0">
+                    <button type="button" onclick="openLoginModal()" class="guest-only px-3.5 py-2 min-h-[40px] rounded-xl text-sm font-medium bg-white/10 hover:bg-white/20 text-white">เข้าสู่ระบบ</button>
+                    <button type="button" onclick="logout()" id="logout-btn" class="staff-only px-3.5 py-2 min-h-[40px] rounded-xl text-sm font-medium border border-white/20 text-slate-200 hover:bg-white/10">ออกจากระบบ</button>
                 </div>
 
                 <!-- Mobile & Tablet Menu Button -->
@@ -204,11 +214,11 @@ select:disabled {
                 <i data-lucide="list-checks" class="w-4 h-4 shrink-0"></i>
                 รายการติดตามงาน
             </button>
-            <button onclick="switchTab('form'); toggleMobileMenu()" id="mob-nav-form" class="w-full text-left px-4 py-3 min-h-[46px] rounded-xl text-sm font-medium flex items-center gap-3 text-slate-300 hover:bg-navy-800">
+            <button onclick="switchTab('form'); toggleMobileMenu()" id="mob-nav-form" class="staff-only w-full text-left px-4 py-3 min-h-[46px] rounded-xl text-sm font-medium flex items-center gap-3 text-slate-300 hover:bg-navy-800">
                 <i data-lucide="file-plus-2" class="w-4 h-4 shrink-0"></i>
                 กรอกแบบฟอร์ม
             </button>
-            <button onclick="switchTab('settings'); toggleMobileMenu()" id="mob-nav-settings" class="w-full text-left px-4 py-3 min-h-[46px] rounded-xl text-sm font-medium flex items-center gap-3 text-slate-300 hover:bg-navy-800">
+            <button onclick="switchTab('settings'); toggleMobileMenu()" id="mob-nav-settings" class="staff-only w-full text-left px-4 py-3 min-h-[46px] rounded-xl text-sm font-medium flex items-center gap-3 text-slate-300 hover:bg-navy-800">
                 <i data-lucide="settings" class="w-4 h-4 shrink-0"></i>
                 ตั้งค่าหลังบ้าน
             </button>
@@ -1207,7 +1217,7 @@ select:disabled {
 
                 <!-- Footer Actions -->
                 <div class="bg-slate-50 px-4 sm:px-6 py-3.5 sm:py-4 border-t border-slate-200 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2.5 shrink-0">
-                    <button type="button" id="detail-delete-btn" class="w-full sm:w-auto justify-center px-3.5 py-2.5 min-h-[44px] text-rose-600 hover:bg-rose-50 border border-rose-200 sm:border-transparent rounded-xl text-sm font-medium transition-colors flex items-center gap-1.5">
+                    <button type="button" id="detail-delete-btn" class="staff-only w-full sm:w-auto justify-center px-3.5 py-2.5 min-h-[44px] text-rose-600 hover:bg-rose-50 border border-rose-200 sm:border-transparent rounded-xl text-sm font-medium transition-colors flex items-center gap-1.5">
                         <i data-lucide="trash-2" class="w-4 h-4"></i>
                         ลบรายการนี้
                     </button>
@@ -1215,7 +1225,7 @@ select:disabled {
                         <button type="button" onclick="closeDetailModal()" class="w-full sm:w-auto justify-center px-4 py-2.5 min-h-[44px] bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-xl text-sm font-medium transition-colors flex items-center">
                             ปิดหน้าต่าง
                         </button>
-                        <button type="button" id="detail-edit-btn" class="w-full sm:w-auto justify-center px-4 py-2.5 min-h-[44px] bg-navy-800 hover:bg-navy-900 text-white rounded-xl text-sm font-medium transition-colors flex items-center gap-1.5">
+                        <button type="button" id="detail-edit-btn" class="staff-only w-full sm:w-auto justify-center px-4 py-2.5 min-h-[44px] bg-navy-800 hover:bg-navy-900 text-white rounded-xl text-sm font-medium transition-colors flex items-center gap-1.5">
                             <i data-lucide="edit-3" class="w-4 h-4 text-teal-400"></i>
                             แก้ไขข้อมูล
                         </button>
@@ -1228,6 +1238,25 @@ select:disabled {
     <!-- =====================================================================
          7. TOAST NOTIFICATION CONTAINER
     ====================================================================== -->
+    <!-- LOGIN MODAL -->
+    <div id="login-modal" class="no-print fixed inset-0 z-50 hidden flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="login-heading">
+        <div class="absolute inset-0 bg-navy-950/60 backdrop-blur-sm" onclick="closeLoginModal()"></div>
+        <form onsubmit="handleLogin(event)" class="relative w-full max-w-sm bg-white rounded-2xl shadow-2xl p-6 space-y-4">
+            <h3 id="login-heading" class="text-lg font-bold text-navy-900">เข้าสู่ระบบเจ้าหน้าที่</h3>
+            <label class="block text-sm font-semibold text-slate-700">อีเมล
+                <input type="email" id="login-email" required autocomplete="username" class="mt-1.5 w-full px-3.5 py-2.5 min-h-[44px] border border-slate-300 rounded-xl text-base font-normal">
+            </label>
+            <label class="block text-sm font-semibold text-slate-700">รหัสผ่าน
+                <input type="password" id="login-password" required autocomplete="current-password" class="mt-1.5 w-full px-3.5 py-2.5 min-h-[44px] border border-slate-300 rounded-xl text-base font-normal">
+            </label>
+            <p id="login-error" class="hidden text-sm text-rose-600"></p>
+            <div class="flex justify-end gap-2">
+                <button type="button" onclick="closeLoginModal()" class="px-4 py-2.5 min-h-[44px] border border-slate-300 rounded-xl text-sm">ยกเลิก</button>
+                <button type="submit" class="px-5 py-2.5 min-h-[44px] bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-sm font-semibold">เข้าสู่ระบบ</button>
+            </div>
+        </form>
+    </div>
+
     <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
     <!-- ลำดับการโหลดสำคัญ: config -> data -> db -> app -->
@@ -1451,6 +1480,25 @@ async function fetchAll(table, orderColumn) {
     }
 }
 
+const auth = {
+    // คืน true เฉพาะผู้ที่ล็อกอินแล้วและมีชื่ออยู่ในตาราง staff
+    async isStaff() {
+        const { data: { session } } = await db.auth.getSession();
+        if (!session) return false;
+        return Boolean(await run(db.from('staff').select('user_id').eq('user_id', session.user.id).maybeSingle()));
+    },
+    async signIn(email, password) {
+        const { error } = await db.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+    },
+    async signOut() {
+        await db.auth.signOut({ scope: 'local' });
+    },
+    onSignedOut(callback) {
+        db.auth.onAuthStateChange(event => { if (event === 'SIGNED_OUT') callback(); });
+    }
+};
+
 const api = {
     async listProjects() {
         return (await fetchAll('projects', 'id')).map(mapRowToProject);
@@ -1495,6 +1543,67 @@ let projects = [];
 let PROJECT_CATALOG = [];
 let barChartInstance = null;
 let donutChartInstance = null;
+let isStaff = false;
+
+/* =====================================================================
+   LOGIN
+===================================================================== */
+function setStaff(value) {
+    isStaff = value;
+    document.body.classList.toggle('is-staff', value);
+    if (value) return;
+    closeFormModal();
+    const locked = ['form', 'settings'].some(v => !document.getElementById(`view-${v}`).classList.contains('hidden'));
+    if (locked) switchTab('dashboard');
+}
+
+function requireStaff() {
+    if (!isStaff) openLoginModal();
+    return isStaff;
+}
+
+function openLoginModal() {
+    document.getElementById('login-error').classList.add('hidden');
+    document.getElementById('login-modal').classList.remove('hidden');
+    document.getElementById('login-email').focus();
+}
+
+function closeLoginModal() {
+    document.getElementById('login-modal').classList.add('hidden');
+    document.getElementById('login-password').value = '';
+}
+
+async function handleLogin(event) {
+    event.preventDefault();
+    const errEl = document.getElementById('login-error');
+    const button = event.target.querySelector('[type="submit"]');
+    errEl.classList.add('hidden');
+    button.disabled = true;
+    try {
+        await auth.signIn(
+            document.getElementById('login-email').value.trim(),
+            document.getElementById('login-password').value
+        );
+        if (!(await auth.isStaff())) {
+            await auth.signOut();
+            throw new Error('บัญชีนี้ยังไม่ได้รับสิทธิ์เจ้าหน้าที่');
+        }
+        setStaff(true);
+        closeLoginModal();
+        showToast('เข้าสู่ระบบแล้ว', 'success');
+    } catch (e) {
+        errEl.textContent = e.message === 'Invalid login credentials' ? 'อีเมลหรือรหัสผ่านไม่ถูกต้อง' : e.message;
+        errEl.classList.remove('hidden');
+    } finally {
+        button.disabled = false;
+    }
+}
+
+async function logout() {
+    await auth.signOut();
+    setStaff(false);
+    showToast('ออกจากระบบแล้ว', 'info');
+}
 
 function todayLocal() {
     const d = new Date();
@@ -1782,7 +1891,7 @@ async function loadData() {
     let [catalog, records] = await Promise.all([api.listCatalog(), api.listProjects()]);
 
     // ฐานข้อมูลว่าง: ใส่โครงการเริ่มต้นให้ครั้งแรก
-    if (catalog.length === 0) {
+    if (catalog.length === 0 && isStaff) {
         await api.upsertCatalog(DEFAULT_PROJECT_CATALOG);
         catalog = await api.listCatalog();
     }
@@ -1829,6 +1938,7 @@ function refreshAllViews() {
    NAVIGATION & TABS LOGIC
 ===================================================================== */
 function switchTab(tabName) {
+    if ((tabName === 'form' || tabName === 'settings') && !requireStaff()) return;
     const views = ['dashboard', 'tracking', 'form', 'settings'];
     views.forEach(v => {
         const active = v === tabName;
@@ -2316,7 +2426,7 @@ function renderTrackingTable() {
                                 <i data-lucide="eye" class="w-3.5 h-3.5"></i>
                                 รายละเอียด
                             </button>
-                            <button onclick="openFormModal('${item.id}')" class="justify-center px-3 py-2 min-h-[40px] bg-navy-900 text-white hover:bg-navy-800 rounded-xl text-xs font-medium transition-colors inline-flex items-center gap-1.5">
+                            <button onclick="openFormModal('${item.id}')" class="staff-only justify-center px-3 py-2 min-h-[40px] bg-navy-900 text-white hover:bg-navy-800 rounded-xl text-xs font-medium transition-colors inline-flex items-center gap-1.5">
                                 <i data-lucide="edit-2" class="w-3.5 h-3.5"></i>
                                 แก้ไข
                             </button>
@@ -2384,7 +2494,7 @@ function renderTrackingTable() {
                                 <i data-lucide="eye" class="w-3.5 h-3.5"></i>
                                 รายละเอียด
                             </button>
-                            <button onclick="openFormModal('${item.id}')" class="px-3 py-1.5 bg-navy-900/5 hover:bg-navy-900 text-navy-900 hover:text-white rounded-lg text-xs font-medium transition-colors inline-flex items-center gap-1" title="แก้ไขข้อมูล">
+                            <button onclick="openFormModal('${item.id}')" class="staff-only px-3 py-1.5 bg-navy-900/5 hover:bg-navy-900 text-navy-900 hover:text-white rounded-lg text-xs font-medium transition-colors inline-flex items-center gap-1" title="แก้ไขข้อมูล">
                                 <i data-lucide="edit-2" class="w-3.5 h-3.5"></i>
                                 แก้ไข
                             </button>
@@ -2422,6 +2532,7 @@ function syncStatusFromStage(prefix) {
 }
 
 function openFormModal(projectId = null) {
+    if (!requireStaff()) return;
     const modal = document.getElementById('form-modal');
     const heading = document.getElementById('modal-form-heading');
     const errorEl = document.getElementById('modal-title-error');
@@ -2642,6 +2753,7 @@ function closeDetailModal() {
 }
 
 async function deleteProject(id) {
+    if (!requireStaff()) return;
     if (!confirm('ยืนยันการลบรายการนี้ใช่หรือไม่')) return;
     try {
         await api.deleteProject(id);
@@ -2763,6 +2875,12 @@ function showToast(message, type = 'success') {
 document.addEventListener('DOMContentLoaded', async () => {
     lucide.createIcons();
     setDefaultFormDates();
+    auth.onSignedOut(() => setStaff(false));
+    try {
+        setStaff(await auth.isStaff());
+    } catch (e) {
+        reportError('ตรวจสอบสิทธิ์ไม่สำเร็จ', e);
+    }
     try {
         await loadData();
     } catch (e) {
