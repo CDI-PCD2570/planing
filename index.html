@@ -2731,6 +2731,14 @@
                 toast.style.transition = 'all 0.3s ease-in';
                 setTimeout(() => toast.remove(), 300);
             }, 3500);
+            
+            import { createClient } from '@supabase/supabase-js'
+            NEXT_PUBLIC_SUPABASE_URL=https://trxthjlqxhkdluizudeu.supabase.co
+            NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_D2cGe9sOMkisjIStj-xTrQ_Tbkqm6jN
+                const supabaseUrl = https://trxthjlqxhkdluizudeu.supabase.co
+                const supabaseAnonKey = sb_publishable_D2cGe9sOMkisjIStj-xTrQ_Tbkqm6jN
+
+                export const supabase = createClient(supabaseUrl, supabaseAnonKey)
         }
     </script>
 </body>
