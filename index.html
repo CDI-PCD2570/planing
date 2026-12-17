@@ -200,19 +200,42 @@ body.is-staff .guest-only { display: none !important; }
 }
 .scroll-toggle.hidden { display: none; }
 @media (min-width: 1024px) { .scroll-toggle { right: 20px; bottom: 20px; } }
+
+/* เปิด-ปิดแถบเมนูด้านข้าง (เฉพาะจอคอมพิวเตอร์) */
+.sidebar-open { display: none; }
+@media screen and (min-width: 1024px) {
+    body.sidebar-closed { padding-left: 0; }
+    body.sidebar-closed .sidebar { display: none; }
+    body.sidebar-closed .sidebar-open {
+        display: flex; align-items: center; justify-content: center;
+        position: fixed; top: 14px; left: 14px; z-index: 40; width: 44px; height: 44px;
+        border-radius: 12px; background: #091a32; color: #fff; border: 1px solid #5eead4;
+        box-shadow: 0 4px 12px rgba(9, 26, 50, 0.3);
+    }
+    body.sidebar-closed header > div { padding-left: 72px; }
+}
 </style>
 </head>
 <body class="text-slate-800 antialiased min-h-screen flex flex-col overflow-x-hidden">
 
+    <button type="button" onclick="toggleSidebar()" class="sidebar-open no-print" title="เปิดเมนูด้านข้าง" aria-label="เปิดเมนูด้านข้าง" aria-controls="sidebar">
+        <i data-lucide="panel-left-open" class="w-5 h-5"></i>
+    </button>
+
     <!-- แถบเมนูด้านข้าง (จอคอมพิวเตอร์) -->
-    <aside class="sidebar no-print bg-navy-950 text-white">
-        <button type="button" onclick="switchTab('dashboard')" class="flex items-center gap-3 px-5 py-5 text-left border-b border-white/10">
+    <aside id="sidebar" class="sidebar no-print bg-navy-950 text-white">
+        <div class="flex items-start gap-1 pl-4 pr-2 py-5 border-b border-white/10">
+        <button type="button" onclick="switchTab('dashboard')" class="flex items-center gap-3 text-left min-w-0 flex-1">
             <img class="cdd-logo w-12 h-12 shrink-0" alt="ตรากรมการพัฒนาชุมชน">
             <span class="min-w-0">
                 <span class="font-heading font-bold text-lg block leading-tight">CDI PCD</span>
                 <span class="text-[11px] text-teal-300 block leading-snug">Community Development Institute Project Control Data</span>
             </span>
         </button>
+        <button type="button" onclick="toggleSidebar()" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-navy-800 shrink-0" title="ปิดเมนูด้านข้าง" aria-label="ปิดเมนูด้านข้าง" aria-controls="sidebar">
+            <i data-lucide="panel-left-close" class="w-5 h-5"></i>
+        </button>
+        </div>
         <div class="flex-1 overflow-y-auto px-3 py-4 space-y-1.5">
             <p class="px-3 pb-1 text-[11px] font-semibold text-slate-400">เมนูหลัก</p>
             <button type="button" onclick="switchTab('dashboard')" id="nav-dashboard" class="side-item bg-teal-600 text-white">
@@ -1986,6 +2009,19 @@ function toggleScroll() {
     window.scrollTo({ top: nearBottomHalf() ? 0 : document.documentElement.scrollHeight, behavior: 'smooth' });
 }
 
+/* เปิด-ปิดแถบเมนูด้านข้าง และจำค่าไว้ในเบราว์เซอร์ */
+const SIDEBAR_KEY = 'cdi-pcd-sidebar-closed';
+
+function setSidebarClosed(closed) {
+    document.body.classList.toggle('sidebar-closed', closed);
+}
+
+function toggleSidebar() {
+    const closed = !document.body.classList.contains('sidebar-closed');
+    setSidebarClosed(closed);
+    try { localStorage.setItem(SIDEBAR_KEY, closed ? '1' : '0'); } catch (e) { /* ใช้งานได้ แต่ไม่จำค่า */ }
+}
+
 function refreshAllViews() {
     updateDashboardKPIs();
     renderCharts();
@@ -2972,6 +3008,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.querySelectorAll('img.cdd-logo').forEach(img => { img.src = document.getElementById('favicon').href; });
     lucide.createIcons();
     setDefaultFormDates();
+    try { setSidebarClosed(localStorage.getItem(SIDEBAR_KEY) === '1'); } catch (e) { /* ค่าเริ่มต้นคือเปิด */ }
     window.addEventListener('scroll', updateScrollToggle, { passive: true });
     window.addEventListener('resize', updateScrollToggle);
     new ResizeObserver(updateScrollToggle).observe(document.body);
