@@ -84,7 +84,7 @@
     }
     .print-only { display: none; }
     @media print {
-      @page { size: A4 landscape; margin: 10mm; }
+      @page { size: A4 landscape; margin: 8mm; }
       body { background: #fff !important; }
       .no-print { display: none !important; }
       .print-only { display: block !important; }
@@ -93,12 +93,27 @@
       .print-table {
         width: 100%;
         border-collapse: collapse;
-        font-size: 8.5pt;
+        table-layout: fixed;
+        font-size: 7.8pt;
+        line-height: 1.32;
       }
+      .print-table thead { display: table-header-group; }
+      .print-table tr { break-inside: avoid; page-break-inside: avoid; }
+      #print-table-wrap h3 { break-after: avoid; page-break-after: avoid; }
       .print-table th, .print-table td {
         border: 1px solid #cbd5e1;
-        padding: 4px 6px;
+        padding: 3.5px 5px;
         vertical-align: top;
+        word-break: break-word;
+        overflow-wrap: anywhere;
+      }
+      .print-table thead th {
+        background: #f1f5f9 !important;
+        color: #0f172a !important;
+        font-weight: 700;
+        border-bottom: 1.5px solid #0f294a;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
       }
     }
   </style>
@@ -192,7 +207,7 @@
             กรมการพัฒนาชุมชน กระทรวงมหาดไทย
           </p>
           <h1 class="text-lg sm:text-xl lg:text-2xl font-bold leading-snug">
-            สถาบันการพัฒนาชุมชน 
+            สถาบันการพัฒนาชุมชน
           </h1>
           <p class="text-xs sm:text-sm text-slate-200 mt-0.5">
             ระบบติดตามความคืบหน้าโครงการและกิจกรรม
@@ -204,20 +219,20 @@
     <main class="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 lg:pb-10">
       <!-- VIEW 1: UNIFIED NON-OVERLAPPING DASHBOARD -->
       <section id="view-dashboard" class="view-section active space-y-6">
-        <div class="hidden print-only border-b-2 border-navy-900 pb-3 mb-4">
+        <div class="hidden print-only border-b-2 border-navy-900 pb-2 mb-3">
           <div class="flex justify-between items-center gap-4">
             <div class="flex items-center gap-3">
-              <img data-logo alt="ตรากรมการพัฒนาชุมชน" class="w-14 h-14 object-contain" />
+              <img data-logo alt="ตรากรมการพัฒนาชุมชน" class="w-11 h-11 object-contain" />
               <div>
-                <h1 class="text-lg font-bold text-navy-950">
+                <h1 class="text-base font-bold text-navy-950">
                   สถาบันการพัฒนาชุมชน (CDI PCD)
                 </h1>
-                <p class="text-xs text-slate-700">
+                <p class="text-[11px] text-slate-700">
                   รายงานสรุปความคืบหน้าโครงการและกิจกรรม
                 </p>
               </div>
             </div>
-            <div id="print-meta" class="text-right text-xs tabular-nums"></div>
+            <div id="print-meta" class="text-right text-[11px] leading-snug tabular-nums"></div>
           </div>
         </div>
 
@@ -284,11 +299,14 @@
           <div id="dash-phases" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3"></div>
         </div>
 
-        <!-- Group 1: Standalone Projects (No Sub-Activities) -->
+        <!-- Group 1: Standalone Projects (Active / Pending) -->
         <div id="dash-no-act-wrap" class="no-print bg-white rounded-xl border border-slate-200 overflow-hidden"></div>
 
-        <!-- Group 2: Multi-Activity Projects (With Sub-Activities) -->
+        <!-- Group 2: Multi-Activity Projects (Active / Pending Sub-Activities) -->
         <div id="dash-has-act-wrap" class="no-print bg-white rounded-xl border border-slate-200 overflow-hidden"></div>
+
+        <!-- Group 3: Completed Projects & Sub-Activities (100%) -->
+        <div id="dash-completed-wrap" class="no-print bg-white rounded-xl border border-emerald-200 overflow-hidden"></div>
 
         <!-- Analytics Charts -->
         <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
@@ -832,10 +850,16 @@
     let scopeMode = 'reported';
     let phaseFilter = 'all';
     let expandedProjects = new Set();
+    let dashUnitLookup = [];
+    let projNameLookup = [];
+    let trackingRowLookup = [];
     let pendingDeleteId = null;
     let deptChart = null;
     let phaseChart = null;
     const formMatched = { inline: null, modal: null };
+    const isItemDone = (x) => Boolean(x && (x.status === 'เสร็จสิ้น' || x.donePct >= 100));
+    const regDashUnit = (u) => { dashUnitLookup.push(u); return dashUnitLookup.length - 1; };
+    const regProjName = (name) => { projNameLookup.push(name); return projNameLookup.length - 1; };
 
     const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => (
       { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
@@ -1043,51 +1067,83 @@
     }
 
     function renderDashboard() {
+      dashUnitLookup = [];
+      projNameLookup = [];
       const { noActProjects, hasActProjects, allProjects } = buildPortfolioModel();
       const totalProj = allProjects.length;
       const overallDone = totalProj
         ? Math.round(allProjects.reduce((s, p) => s + p.donePct, 0) / totalProj) : 0;
       const overallRem = Math.max(0, 100 - overallDone);
 
-      const sComp = noActProjects.filter((p) => p.status === 'เสร็จสิ้น').length;
+      const completedItems = [];
+      noActProjects.forEach((p) => {
+        if (isItemDone(p.primaryActivity)) {
+          completedItems.push({ type: 'โครงการเดี่ยว', project: p.project, item: p.primaryActivity });
+        }
+      });
+      hasActProjects.forEach((p) => {
+        p.activities.forEach((a) => {
+          if (isItemDone(a)) {
+            completedItems.push({ type: 'กิจกรรมย่อย', project: p.project, item: a });
+          }
+        });
+      });
+      completedItems.sort((a, b) => (
+        String(b.item.updatedAt).localeCompare(String(a.item.updatedAt)) ||
+        (b.item.updatedAtMs - a.item.updatedAtMs)
+      ));
+
+      const sComp = noActProjects.filter((p) => isItemDone(p.primaryActivity)).length;
+      const mSubComp = completedItems.filter((c) => c.type === 'กิจกรรมย่อย').length;
       const mComp = hasActProjects.filter((p) => p.status === 'เสร็จสิ้น').length;
       const pendingCnt = allProjects.filter((p) => p.status === 'รอดำเนินการ').length;
       const delayedCnt = allProjects.filter((p) => p.status === 'ล่าช้ากว่าแผน').length;
       const totalSubActs = hasActProjects.reduce((s, p) => s + p.totalActs, 0);
 
-      // 1. Unified non-overlapping KPI strip
+      // 1. Unified non-overlapping clickable KPI strip
       const kpiDefs = [
         {
           t: 'โครงการตามแผนทั้งหมด',
           v: `${totalProj} โครงการ`,
           c: 'text-navy-900',
           sub: `ไม่มีกิจกรรม ${noActProjects.length} · มีกิจกรรม ${hasActProjects.length} (${totalSubActs} กิจกรรม)`,
+          action: "openTrackingScope('catalog')",
+          hint: 'คลิกดูรายการทั้งหมด →',
         },
         {
           t: 'ความคืบหน้าภาพรวมสถาบันการพัฒนาชุมชน',
           v: `${overallDone}%`,
           c: 'text-teal-700',
           sub: `อีก ${overallRem}% จะดำเนินการเสร็จสิ้นทั้งหมด`,
+          action: 'resetDashToAll()',
+          hint: 'คลิกดูโครงการที่กำลังดำเนินการ →',
         },
         {
-          t: 'โครงการเสร็จสมบูรณ์ (เหลือ 0%)',
-          v: `${sComp + mComp} โครงการ`,
+          t: 'เสร็จสิ้นสมบูรณ์ (100% · เหลือ 0%)',
+          v: `${completedItems.length} รายการ`,
           c: 'text-emerald-600',
-          sub: `โครงการเดี่ยว ${sComp} · มีกิจกรรมย่อย ${mComp}`,
+          sub: `โครงการเดี่ยว ${sComp} · กิจกรรมย่อย ${mSubComp} (จบครบ ${sComp + mComp} โครงการ)`,
+          action: 'jumpToCompleted()',
+          hint: 'คลิกดูรายการเสร็จสิ้นสมบูรณ์ →',
         },
         {
           t: 'รอดำเนินการ / ล่าช้ากว่าแผน',
           v: `${pendingCnt + delayedCnt} โครงการ`,
           c: 'text-rose-600',
           sub: `รอดำเนินการ ${pendingCnt} · ล่าช้ากว่าแผน ${delayedCnt}`,
+          action: `openTrackingPending(${delayedCnt > 0})`,
+          hint: 'คลิกตรวจสอบรายการคงค้าง →',
         },
       ];
       document.getElementById('dash-kpis').innerHTML = kpiDefs.map((k) => `
-        <div class="bg-white rounded-xl p-5 border border-slate-200">
+        <button type="button" onclick="${k.action}"
+          class="text-left bg-white hover:bg-slate-50/70 hover:border-teal-400 rounded-xl p-5
+            border border-slate-200 transition-colors cursor-pointer">
           <p class="text-xs font-medium text-slate-500">${esc(k.t)}</p>
           <p class="text-2xl sm:text-3xl font-bold mt-1.5 tabular-nums ${k.c}">${esc(k.v)}</p>
           <p class="text-xs text-slate-500 mt-1.5 tabular-nums">${esc(k.sub)}</p>
-        </div>
+          <p class="text-[11px] font-semibold text-teal-700 mt-2">${esc(k.hint)}</p>
+        </button>
       `).join('');
 
       // 2. Executive phase cards (mutually exclusive)
@@ -1110,61 +1166,78 @@
           </button>`;
       }).join('');
 
-      // 3. Group 1: Projects WITHOUT sub-activities (Standalone)
-      const noActFiltered = phaseFilter === 'all'
-        ? noActProjects
-        : noActProjects.filter((p) => p.phase.id === phaseFilter);
+      // 3. Group 1: Standalone projects still pending/in-progress
+      const noActPending = noActProjects.filter((p) => !isItemDone(p.primaryActivity));
+      const noActFiltered = phaseFilter === 'p4'
+        ? []
+        : (phaseFilter === 'all' ? noActPending : noActPending.filter((p) => p.phase.id === phaseFilter));
       const noActAvg = noActProjects.length
         ? Math.round(noActProjects.reduce((s, p) => s + p.donePct, 0) / noActProjects.length) : 0;
       document.getElementById('dash-no-act-wrap').innerHTML = renderStandaloneSection(
-        noActFiltered, noActProjects.length, noActAvg
+        noActFiltered, noActProjects.length, noActPending.length, sComp, noActAvg
       );
 
-      // 4. Group 2: Projects WITH sub-activities
-      const hasActFiltered = phaseFilter === 'all'
-        ? hasActProjects
-        : hasActProjects.filter((p) => p.phase.id === phaseFilter);
+      // 4. Group 2: Multi-activity projects that still have active sub-activities
+      const hasActPending = hasActProjects
+        .map((p) => ({ ...p, pendingActs: p.activities.filter((a) => !isItemDone(a)) }))
+        .filter((p) => p.pendingActs.length > 0);
+      const hasActFiltered = phaseFilter === 'p4'
+        ? []
+        : (phaseFilter === 'all' ? hasActPending : hasActPending.filter((p) => p.phase.id === phaseFilter));
       const hasActAvg = hasActProjects.length
         ? Math.round(hasActProjects.reduce((s, p) => s + p.donePct, 0) / hasActProjects.length) : 0;
       document.getElementById('dash-has-act-wrap').innerHTML = renderMultiSection(
-        hasActFiltered, hasActProjects.length, totalSubActs, hasActAvg
+        hasActFiltered, hasActProjects.length, totalSubActs, mSubComp, hasActAvg
       );
 
-      // 5. Charts & Recent 5 updates
+      // 5. Group 3: Dedicated Completed Section (100% Standalone + Sub-Activities)
+      document.getElementById('dash-completed-wrap').innerHTML = renderCompletedSection(completedItems);
+
+      // 6. Charts, Recent 5 updates & Print Report
       renderCharts(allProjects);
       renderRecentUpdates();
-      renderPrintReport(noActProjects, hasActProjects);
+      renderPrintReport(noActProjects, hasActProjects, overallDone, completedItems.length);
     }
 
-    function renderStandaloneSection(items, totalAll, avgPct) {
+    function renderStandaloneSection(items, totalAll, pendingTotal, doneCnt, avgPct) {
       const head = `
         <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap justify-between items-center gap-2">
           <div>
             <h3 class="text-sm sm:text-base font-bold text-navy-900">
-              กลุ่มที่ 1: โครงการที่ไม่มีกิจกรรมย่อย (${totalAll} โครงการ)
+              กลุ่มที่ 1: โครงการที่ไม่มีกิจกรรมย่อย — กำลังดำเนินการ (${pendingTotal}/${totalAll} โครงการ)
             </h3>
             <p class="text-xs text-slate-500 tabular-nums">
-              คืบหน้าเฉลี่ย ${avgPct}% · อีก ${Math.max(0, 100 - avgPct)}% จะแล้วเสร็จทั้งหมด 
+              คืบหน้าเฉลี่ยทั้งกลุ่ม ${avgPct}% · เสร็จสมบูรณ์ ${doneCnt} โครงการ (ย้ายไปส่วนเสร็จสิ้นสมบูรณ์ด้านล่าง)
             </p>
           </div>
           <span class="text-xs text-slate-500 tabular-nums">แสดง ${items.length} โครงการ</span>
         </div>`;
 
       if (!items.length) {
-        return head + '<p class="p-8 text-center text-sm text-slate-500">ไม่พบโครงการในระยะที่เลือก</p>';
+        const msg = !pendingTotal
+          ? 'โครงการกลุ่มที่ 1 ดำเนินการเสร็จสิ้นสมบูรณ์ทั้งหมดแล้ว (ดูรายการด้านล่าง)'
+          : 'ไม่พบโครงการคงค้างในระยะที่เลือก';
+        return `${head}<p class="p-7 text-center text-sm text-slate-500">${msg}</p>`;
       }
 
       const rows = items.map((p, idx) => {
         const a = p.primaryActivity;
+        const uIdx = regDashUnit(a);
         const btn = a.record
-          ? `<button type="button" onclick="openDetail('${esc(a.record.id)}')"
-              class="text-xs font-medium text-teal-700 hover:underline mr-2">ดูรายละเอียด</button>
-             <button type="button" onclick="openReportFor('${esc(p.project)}','${esc(a.activity)}')"
-              class="text-xs font-medium text-navy-900 hover:underline">อัปเดต</button>`
-          : `<button type="button" onclick="openReportFor('${esc(p.project)}','${esc(a.activity)}')"
-              class="px-2.5 py-1 bg-teal-600 text-white rounded-lg text-xs font-medium">รายงานผล</button>`;
+          ? `<button type="button" onclick="event.stopPropagation();openDashUnit(${uIdx})"
+              class="px-2.5 py-1 bg-teal-50 hover:bg-teal-100 text-teal-800 rounded-lg text-xs font-semibold mr-1.5">
+              ดูข้อมูล</button>
+             <button type="button" onclick="event.stopPropagation();reportDashUnit(${uIdx})"
+              class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-navy-900 rounded-lg text-xs font-medium">
+              อัปเดต</button>`
+          : `<button type="button" onclick="event.stopPropagation();openDashUnit(${uIdx})"
+              class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-medium mr-1.5">
+              ดูข้อมูล</button>
+             <button type="button" onclick="event.stopPropagation();reportDashUnit(${uIdx})"
+              class="px-2.5 py-1 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-medium">
+              รายงานผล</button>`;
         return `
-          <tr class="hover:bg-slate-50/80">
+          <tr onclick="openDashUnit(${uIdx})" class="hover:bg-teal-50/40 cursor-pointer transition-colors">
             <td class="py-3 px-4 text-xs text-slate-400 tabular-nums text-center">${idx + 1}</td>
             <td class="py-3 px-4">
               <div class="font-semibold text-navy-900 text-sm">${esc(p.project)}</div>
@@ -1210,15 +1283,16 @@
         </div>`;
     }
 
-    function renderMultiSection(items, totalProj, totalActs, avgPct) {
+    function renderMultiSection(items, totalProj, totalActs, doneSubCnt, avgPct) {
+      const pendingSubCnt = totalActs - doneSubCnt;
       const head = `
         <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap justify-between items-center gap-2">
           <div>
             <h3 class="text-sm sm:text-base font-bold text-navy-900">
-              กลุ่มที่ 2: โครงการที่มีกิจกรรมย่อย (${totalProj} โครงการ · ${totalActs} กิจกรรม)
+              กลุ่มที่ 2: โครงการที่มีกิจกรรมย่อย — กำลังดำเนินการ (${pendingSubCnt}/${totalActs} กิจกรรม)
             </h3>
             <p class="text-xs text-slate-500 tabular-nums">
-              คืบหน้าเฉลี่ย ${avgPct}% · อีก ${Math.max(0, 100 - avgPct)}% จะแล้วเสร็จทั้งหมด 
+              คืบหน้าเฉลี่ยทั้ง ${totalProj} โครงการ ${avgPct}% · เสร็จสมบูรณ์แล้ว ${doneSubCnt} กิจกรรม (ดูด้านล่าง)
             </p>
           </div>
           <div class="flex items-center gap-2">
@@ -1231,48 +1305,55 @@
         </div>`;
 
       if (!items.length) {
-        return head + '<p class="p-8 text-center text-sm text-slate-500">ไม่พบโครงการในระยะที่เลือก</p>';
+        const msg = !pendingSubCnt
+          ? 'กิจกรรมย่อยในกลุ่มที่ 2 เสร็จสิ้นสมบูรณ์ครบทั้งหมดแล้ว (ดูรายการด้านล่าง)'
+          : 'ไม่พบโครงการที่มีกิจกรรมคงค้างในระยะที่เลือก';
+        return `${head}<p class="p-7 text-center text-sm text-slate-500">${msg}</p>`;
       }
 
       const blocks = items.map((p, idx) => {
         const isOpen = expandedProjects.has(p.project);
-        const subRows = p.activities.map((a, aIdx) => `
-          <tr class="bg-slate-50/70 hover:bg-slate-100/70 text-xs">
-            <td class="py-2 pl-10 pr-3 text-slate-700">
-              <span class="text-slate-400 tabular-nums mr-1.5">${idx + 1}.${aIdx + 1}</span>
-              ${esc(a.activity)}
-            </td>
-            <td class="py-2 px-3 text-slate-600">${esc(a.progressStage)}</td>
-            <td class="py-2 px-3 tabular-nums whitespace-nowrap">
-              <span class="font-semibold text-navy-900">${a.donePct}%</span>
-              <span class="text-teal-700 font-semibold ml-1.5">(อีก ${a.remPct}% เสร็จ)</span>
-            </td>
-            <td class="py-2 px-3 ${a.phase.color}">${esc(a.phase.title)}</td>
-            <td class="py-2 px-3 text-slate-500 tabular-nums whitespace-nowrap">
-              ${esc(a.updatedAt ? fmtDT(a.updatedAt, a.updatedAtMs) : 'ยังไม่รายงาน')}
-            </td>
-            <td class="py-2 px-4 text-right whitespace-nowrap">
-              ${a.record
-                ? `<button type="button" onclick="openDetail('${esc(a.record.id)}')"
-                    class="text-teal-700 hover:underline mr-2">ดู</button>`
-                : ''}
-              <button type="button" onclick="openReportFor('${esc(p.project)}','${esc(a.activity)}')"
-                class="text-navy-900 font-medium hover:underline">
-                ${a.record ? 'อัปเดต' : 'รายงานผล'}
-              </button>
-            </td>
-          </tr>`).join('');
+        const pIdx = regProjName(p.project);
+        const subRows = p.pendingActs.map((a, aIdx) => {
+          const uIdx = regDashUnit(a);
+          return `
+            <tr onclick="openDashUnit(${uIdx})"
+              class="bg-slate-50/70 hover:bg-teal-50/50 text-xs cursor-pointer transition-colors">
+              <td class="py-2.5 pl-10 pr-3 text-slate-700">
+                <span class="text-slate-400 tabular-nums mr-1.5">${idx + 1}.${aIdx + 1}</span>
+                ${esc(a.activity)}
+              </td>
+              <td class="py-2.5 px-3 text-slate-600">${esc(a.progressStage)}</td>
+              <td class="py-2.5 px-3 tabular-nums whitespace-nowrap">
+                <span class="font-semibold text-navy-900">${a.donePct}%</span>
+                <span class="text-teal-700 font-semibold ml-1.5">(อีก ${a.remPct}% เสร็จ)</span>
+              </td>
+              <td class="py-2.5 px-3 ${a.phase.color}">${esc(a.phase.title)}</td>
+              <td class="py-2.5 px-3 text-slate-500 tabular-nums whitespace-nowrap">
+                ${esc(a.updatedAt ? fmtDT(a.updatedAt, a.updatedAtMs) : 'ยังไม่รายงาน')}
+              </td>
+              <td class="py-2.5 px-4 text-right whitespace-nowrap">
+                <button type="button" onclick="event.stopPropagation();openDashUnit(${uIdx})"
+                  class="px-2 py-1 bg-teal-50 hover:bg-teal-100 text-teal-800 rounded-md font-semibold mr-1.5">
+                  ดูข้อมูล</button>
+                <button type="button" onclick="event.stopPropagation();reportDashUnit(${uIdx})"
+                  class="px-2 py-1 ${a.record ? 'bg-slate-100 text-navy-900' : 'bg-teal-600 text-white'} rounded-md font-medium">
+                  ${a.record ? 'อัปเดต' : 'รายงานผล'}</button>
+              </td>
+            </tr>`;
+        }).join('');
 
         return `
           <div class="border-b border-slate-100 last:border-b-0">
-            <div class="p-4 hover:bg-slate-50/60 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div onclick="toggleProjByIdx(${pIdx})"
+              class="p-4 hover:bg-slate-50/80 cursor-pointer flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div class="min-w-0 flex-1">
                 <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500">
                   <span class="font-bold text-navy-900 tabular-nums">โครงการที่ ${idx + 1}</span>
                   <span>·</span>
                   <span>${esc(p.department)}</span>
                   <span>·</span>
-                  <span class="tabular-nums">รายงาน ${p.reportedActs}/${p.totalActs} กิจกรรม (เสร็จ ${p.completedActs})</span>
+                  <span class="tabular-nums">คงค้าง ${p.pendingActs.length}/${p.totalActs} กิจกรรม (เสร็จแล้ว ${p.completedActs})</span>
                 </div>
                 <h4 class="font-bold text-sm text-navy-900 mt-1">${esc(p.project)}</h4>
               </div>
@@ -1294,10 +1375,10 @@
                   </div>
                 </div>
                 <div class="flex justify-start sm:justify-end">
-                  <button type="button" onclick="toggleProjectExpand('${esc(p.project)}')"
+                  <button type="button" onclick="event.stopPropagation();toggleProjByIdx(${pIdx})"
                     class="px-3 py-1.5 bg-slate-100 hover:bg-teal-50 text-navy-900 hover:text-teal-800
                       rounded-lg text-xs font-semibold whitespace-nowrap">
-                    ${isOpen ? 'ซ่อนกิจกรรม ▲' : `ดูกิจกรรมย่อย (${p.totalActs}) ▼`}
+                    ${isOpen ? 'ซ่อนกิจกรรม ▲' : `ดูกิจกรรมคงค้าง (${p.pendingActs.length}) ▼`}
                   </button>
                 </div>
               </div>
@@ -1307,7 +1388,7 @@
                 <table class="w-full text-left border-collapse">
                   <thead>
                     <tr class="bg-slate-100/80 text-[11px] text-slate-600">
-                      <th class="py-2 pl-10 pr-3">กิจกรรมย่อย</th>
+                      <th class="py-2 pl-10 pr-3">กิจกรรมย่อยที่ยังไม่เสร็จ</th>
                       <th class="py-2 px-3">ขั้นตอน</th>
                       <th class="py-2 px-3">คืบหน้า / คงเหลือ</th>
                       <th class="py-2 px-3">ระยะ</th>
@@ -1322,6 +1403,86 @@
       }).join('');
 
       return head + blocks;
+    }
+
+    function renderCompletedSection(completedItems) {
+      if (phaseFilter !== 'all' && phaseFilter !== 'p4') {
+        return `
+          <button type="button" onclick="jumpToCompleted()"
+            class="w-full px-5 py-3.5 text-left flex items-center justify-between gap-2 hover:bg-emerald-50/50">
+            <span class="text-sm font-bold text-emerald-800">
+              เสร็จสิ้นสมบูรณ์แล้ว (${completedItems.length} รายการ · 100%)
+            </span>
+            <span class="text-xs font-semibold text-emerald-700">คลิกเพื่อดูรายการเสร็จสิ้น →</span>
+          </button>`;
+      }
+      const head = `
+        <div class="px-5 py-4 bg-emerald-50/60 border-b border-emerald-100 flex flex-wrap justify-between items-center gap-2">
+          <div>
+            <h3 class="text-sm sm:text-base font-bold text-emerald-900">
+              เสร็จสิ้นสมบูรณ์ (100% · เหลือ 0%) — ${completedItems.length} รายการ
+            </h3>
+            <p class="text-xs text-emerald-700">
+              รวมโครงการเดี่ยวและกิจกรรมย่อยที่ดำเนินการเสร็จสิ้นสมบูรณ์แล้ว กดคลิกเพื่อเข้าดูข้อมูลได้ทันที
+            </p>
+          </div>
+          <span class="text-xs font-semibold text-emerald-800 tabular-nums">
+            ทั้งหมด ${completedItems.length} รายการ
+          </span>
+        </div>`;
+      if (!completedItems.length) {
+        return `${head}<p class="p-7 text-center text-sm text-slate-500">ยังไม่มีโครงการหรือกิจกรรมย่อยที่เสร็จสิ้นสมบูรณ์ (100%)</p>`;
+      }
+      const rows = completedItems.map((c, idx) => {
+        const a = c.item;
+        const uIdx = regDashUnit(a);
+        const subTitle = c.type === 'กิจกรรมย่อย'
+          ? `<div class="text-xs text-teal-700 mt-0.5">กิจกรรมย่อย: ${esc(a.activity)}</div>`
+          : '';
+        return `
+          <tr onclick="openDashUnit(${uIdx})" class="hover:bg-emerald-50/40 cursor-pointer transition-colors">
+            <td class="py-3 px-4 text-xs text-slate-400 tabular-nums text-center">${idx + 1}</td>
+            <td class="py-3 px-4 text-xs text-slate-600 whitespace-nowrap">
+              <div class="font-semibold text-emerald-700">${esc(c.type)}</div>
+              <div class="text-slate-500 mt-0.5">${esc(shortDeptName(a.department))}</div>
+            </td>
+            <td class="py-3 px-4">
+              <div class="font-semibold text-navy-900 text-sm">${esc(c.project)}</div>
+              ${subTitle}
+            </td>
+            <td class="py-3 px-4 text-xs tabular-nums whitespace-nowrap">
+              <div class="font-bold text-emerald-700">100% · เสร็จสิ้นสมบูรณ์</div>
+              <div class="text-slate-500">${esc(a.progressStage)}</div>
+            </td>
+            <td class="py-3 px-4 text-xs text-slate-500 tabular-nums whitespace-nowrap">
+              ${esc(a.updatedAt ? fmtDT(a.updatedAt, a.updatedAtMs) : '-')}
+            </td>
+            <td class="py-3 px-4 text-right whitespace-nowrap">
+              <button type="button" onclick="event.stopPropagation();openDashUnit(${uIdx})"
+                class="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-lg text-xs font-semibold mr-1.5">
+                ดูข้อมูล</button>
+              <button type="button" onclick="event.stopPropagation();reportDashUnit(${uIdx})"
+                class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-navy-900 rounded-lg text-xs font-medium">
+                อัปเดต</button>
+            </td>
+          </tr>`;
+      }).join('');
+      return `${head}
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 text-xs text-slate-600 border-b border-slate-200">
+                <th class="py-2.5 px-4 text-center w-10">#</th>
+                <th class="py-2.5 px-4">ประเภท / กลุ่มงาน</th>
+                <th class="py-2.5 px-4">โครงการ / กิจกรรม</th>
+                <th class="py-2.5 px-4">สถานะความคืบหน้า</th>
+                <th class="py-2.5 px-4">อัปเดตล่าสุด</th>
+                <th class="py-2.5 px-4 text-right">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">${rows}</tbody>
+          </table>
+        </div>`;
     }
 
     function shortDeptName(dept) {
@@ -1376,6 +1537,7 @@
           indexAxis: 'y',
           responsive: true,
           maintainAspectRatio: false,
+          onClick: (_, els) => { if (els.length) openTrackingDept(deptStats[els[0].index].dept); },
           layout: { padding: { top: 6, right: isNarrow ? 104 : 118, bottom: 4, left: 4 } },
           plugins: {
             legend: { display: false },
@@ -1525,6 +1687,7 @@
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          onClick: (_, els) => { if (els.length) setPhaseFilter(PHASES[els[0].index].id); },
           cutout: '60%',
           layout: { padding: { top: 22, right: 92, bottom: 10, left: 92 } },
           plugins: {
@@ -1579,48 +1742,107 @@
       }).join('')}</div>`;
     }
 
-    function renderPrintReport(noActProjects, hasActProjects) {
+    function renderPrintReport(noActProjects, hasActProjects, overallDone, compUnitsCnt) {
+      const totalProj = noActProjects.length + hasActProjects.length;
       document.getElementById('print-meta').innerHTML =
         `วันที่พิมพ์: ${esc(fmtDate(todayLocal()))}<br>` +
-        `ไม่มีกิจกรรม: ${noActProjects.length} โครงการ · มีกิจกรรม: ${hasActProjects.length} โครงการ`;
-      const rowHtml = (idx, name, dept, stage, pct, rem, st, dt) => `
+        `รวม ${totalProj} โครงการ · คืบหน้าภาพรวม ${overallDone}% · เสร็จสมบูรณ์ ${compUnitsCnt} รายการ`;
+      const colGroup = `
+        <colgroup>
+          <col style="width:4%"><col style="width:28%"><col style="width:13%">
+          <col style="width:14%"><col style="width:10%"><col style="width:9%">
+          <col style="width:22%">
+        </colgroup>`;
+      const theadHtml = `
+        <thead><tr>
+          <th style="text-align:center">#</th>
+          <th>โครงการ / กิจกรรม</th>
+          <th>กลุ่มงาน</th>
+          <th>ขั้นตอน</th>
+          <th style="text-align:center">คืบหน้า / เหลือ</th>
+          <th>สถานะ</th>
+          <th>รายละเอียด / อุปสรรค</th>
+        </tr></thead>`;
+      const rowHtml = (idx, title, act, dept, stage, pct, rem, st, details) => `
         <tr>
           <td style="text-align:center">${idx}</td>
-          <td>${esc(name)}</td>
-          <td>${esc(dept)}</td>
+          <td>
+            <div style="font-weight:600;color:#0f172a">${esc(title)}</div>
+            ${act ? `<div style="color:#0f766e;margin-top:1px">· ${esc(act)}</div>` : ''}
+          </td>
+          <td>${esc(shortDeptName(dept))}</td>
           <td>${esc(stage)}</td>
-          <td style="text-align:center">${pct}% / อีก ${rem}%</td>
+          <td style="text-align:center">
+            <div style="font-weight:700">${pct}%</div>
+            <div style="color:#475569">เหลือ ${rem}%</div>
+          </td>
           <td>${esc(st)}</td>
-          <td>${esc(dt)}</td>
+          <td>${esc((details || '').trim() || '-')}</td>
         </tr>`;
       const sRows = noActProjects.map((p, i) => rowHtml(
-        i + 1, p.project, p.department, p.primaryActivity.progressStage, p.donePct, p.remPct,
-        p.status, p.latestUpdatedAt ? fmtDT(p.latestUpdatedAt, p.latestUpdatedMs) : '-'
+        i + 1, p.project, '', p.department, p.primaryActivity.progressStage,
+        p.donePct, p.remPct, p.status, p.primaryActivity.details
       )).join('');
       const mRows = hasActProjects.flatMap((p, i) => p.activities.map((a, j) => rowHtml(
-        `${i + 1}.${j + 1}`, `${p.project} — ${a.activity}`, a.department, a.progressStage,
-        a.donePct, a.remPct, a.status, a.updatedAt ? fmtDT(a.updatedAt, a.updatedAtMs) : '-'
+        `${i + 1}.${j + 1}`, p.project, a.activity, a.department, a.progressStage,
+        a.donePct, a.remPct, a.status, a.details
       ))).join('');
       document.getElementById('print-table-wrap').innerHTML = `
-        <h3 class="text-sm font-bold text-navy-950">1. โครงการที่ไม่มีกิจกรรมย่อย</h3>
-        <table class="print-table">
-          <thead><tr class="bg-navy-900 text-white">
-            <th>#</th><th>โครงการ</th><th>กลุ่มงาน</th><th>ขั้นตอน</th>
-            <th>คืบหน้า / เหลือ</th><th>สถานะ</th><th>วัน-เวลาอัปเดต</th>
-          </tr></thead>
-          <tbody>${sRows}</tbody>
-        </table>
-        <h3 class="text-sm font-bold text-navy-950 pt-2">2. โครงการที่มีกิจกรรมย่อย</h3>
-        <table class="print-table">
-          <thead><tr class="bg-navy-900 text-white">
-            <th>#</th><th>โครงการ / กิจกรรม</th><th>กลุ่มงาน</th><th>ขั้นตอน</th>
-            <th>คืบหน้า / เหลือ</th><th>สถานะ</th><th>วัน-เวลาอัปเดต</th>
-          </tr></thead>
-          <tbody>${mRows}</tbody>
-        </table>`;
+        <h3 class="text-xs font-bold text-navy-950 mb-1">
+          1. โครงการที่ไม่มีกิจกรรมย่อย (${noActProjects.length} โครงการ)
+        </h3>
+        <table class="print-table">${colGroup}${theadHtml}<tbody>${sRows}</tbody></table>
+        <h3 class="text-xs font-bold text-navy-950 mt-3 mb-1">
+          2. โครงการที่มีกิจกรรมย่อย (${hasActProjects.length} โครงการ)
+        </h3>
+        <table class="print-table">${colGroup}${theadHtml}<tbody>${mRows}</tbody></table>`;
     }
 
-    function setPhaseFilter(id) { phaseFilter = id; renderDashboard(); }
+    function openDashUnit(idx) {
+      const u = dashUnitLookup[idx];
+      if (!u) return;
+      if (u.record) openDetail(u.record.id);
+      else openCatalogDetail(u);
+    }
+    function reportDashUnit(idx) {
+      const u = dashUnitLookup[idx];
+      if (u) openReportFor(u.project, u.activity);
+    }
+    function toggleProjByIdx(idx) {
+      const name = projNameLookup[idx];
+      if (name) toggleProjectExpand(name);
+    }
+    function scrollToEl(id) {
+      const el = document.getElementById(id);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    function setPhaseFilter(id) {
+      phaseFilter = id;
+      renderDashboard();
+      if (id === 'p4') setTimeout(() => scrollToEl('dash-completed-wrap'), 50);
+    }
+    function resetDashToAll() { phaseFilter = 'all'; renderDashboard(); scrollToEl('dash-no-act-wrap'); }
+    function jumpToCompleted() { phaseFilter = 'p4'; renderDashboard(); setTimeout(() => scrollToEl('dash-completed-wrap'), 50); }
+    function openTrackingScope(mode) {
+      resetTrackingFilters();
+      scopeMode = mode || 'catalog';
+      switchTab('tracking');
+      setScopeMode(scopeMode);
+    }
+    function openTrackingDept(dept) {
+      resetTrackingFilters();
+      scopeMode = 'catalog';
+      document.getElementById('f-dept').value = dept;
+      switchTab('tracking');
+      setScopeMode('catalog');
+    }
+    function openTrackingPending(preferDelayed) {
+      resetTrackingFilters();
+      scopeMode = 'catalog';
+      document.getElementById('f-status').value = preferDelayed ? 'ล่าช้ากว่าแผน' : 'รอดำเนินการ';
+      switchTab('tracking');
+      setScopeMode('catalog');
+    }
     function toggleProjectExpand(name) {
       if (expandedProjects.has(name)) expandedProjects.delete(name);
       else expandedProjects.add(name);
@@ -1918,16 +2140,19 @@
         return;
       }
 
-      const rows = list.map((x) => {
+      trackingRowLookup = list;
+      const rows = list.map((x, idx) => {
         const actions = x.raw
-          ? `<button type="button" onclick="openDetail('${esc(x.raw.id)}')"
+          ? `<button type="button" onclick="event.stopPropagation();openDetail('${esc(x.raw.id)}')"
               class="px-2.5 py-1 bg-slate-100 hover:bg-teal-50 rounded-lg text-xs mr-1">ดู</button>` +
-            (isStaff ? `<button type="button" onclick="openEditModal('${esc(x.raw.id)}')"
+            (isStaff ? `<button type="button" onclick="event.stopPropagation();openEditModal('${esc(x.raw.id)}')"
               class="px-2.5 py-1 bg-navy-900 text-white rounded-lg text-xs">แก้ไข</button>` : '')
-          : `<button type="button" onclick="openReportFor('${esc(x.title)}','${esc(x.rawActivity)}')"
+          : `<button type="button" onclick="event.stopPropagation();openTrackRow(${idx})"
+              class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs mr-1">ดู</button>` +
+            `<button type="button" onclick="event.stopPropagation();reportTrackRow(${idx})"
               class="px-2.5 py-1 bg-teal-600 text-white rounded-lg text-xs">รายงานผล</button>`;
         return `
-          <tr class="hover:bg-slate-50">
+          <tr onclick="openTrackRow(${idx})" class="hover:bg-slate-50 cursor-pointer">
             <td class="py-3 px-4">
               <div class="font-semibold text-navy-900">${esc(x.title)}</div>
               <div class="text-xs text-teal-700 mt-0.5">${esc(x.activity)}</div>
@@ -1958,6 +2183,57 @@
             <tbody class="divide-y divide-slate-100">${rows}</tbody>
           </table>
         </div>`;
+    }
+
+    function openTrackRow(idx) {
+      const x = trackingRowLookup[idx];
+      if (!x) return;
+      if (x.raw) { openDetail(x.raw.id); return; }
+      openCatalogDetail({
+        project: x.title,
+        activity: x.rawActivity || DEFAULT_ACT,
+        department: x.department,
+      });
+    }
+    function reportTrackRow(idx) {
+      const x = trackingRowLookup[idx];
+      if (x) openReportFor(x.title, x.rawActivity);
+    }
+
+    function openCatalogDetail(u) {
+      const idx = regDashUnit(u);
+      document.getElementById('detail-modal-card').innerHTML = `
+        <div class="bg-navy-900 px-5 py-4 text-white flex justify-between items-start gap-3">
+          <div>
+            <p class="text-xs text-teal-300">${esc(u.department)}</p>
+            <h3 class="font-bold text-base">${esc(u.project)}</h3>
+            <p class="text-xs text-teal-200 mt-1">
+              ${u.activity === DEFAULT_ACT ? 'โครงการเดี่ยว (ไม่มีกิจกรรมย่อย)' : `กิจกรรม: ${esc(u.activity)}`}
+            </p>
+          </div>
+          <button type="button" onclick="closeEl('detail-modal')" class="text-slate-300 hover:text-white px-2">✕</button>
+        </div>
+        <div class="p-5 space-y-4 overflow-y-auto text-sm">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 bg-slate-50 rounded-xl border border-slate-200">
+            <div><span class="text-xs text-slate-500 block">สถานะ</span><strong class="text-slate-600">รอดำเนินการ</strong></div>
+            <div><span class="text-xs text-slate-500 block">การรายงานผล</span><strong>ยังไม่มีประวัติการบันทึก</strong></div>
+            <div>
+              <span class="text-xs text-slate-500 block">ความคืบหน้า / คงเหลือ</span>
+              <strong class="tabular-nums">0% (อีก 100% เสร็จ)</strong>
+            </div>
+          </div>
+          <p class="p-4 border border-slate-200 rounded-xl text-slate-600 text-xs leading-relaxed">
+            รายการนี้อยู่ในแผนงานที่กำหนดไว้แล้วแต่ยังไม่มีการรายงานผลความคืบหน้า กดปุ่มด้านล่างเพื่อกรอกรายงานผลได้ทันที
+          </p>
+        </div>
+        <div class="bg-slate-50 px-5 py-3 border-t border-slate-200 flex justify-end gap-2">
+          <button type="button" onclick="closeEl('detail-modal')" class="px-4 py-1.5 border bg-white rounded-xl text-xs">ปิด</button>
+          <button type="button" onclick="closeEl('detail-modal');reportDashUnit(${idx})"
+            class="px-4 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-semibold">
+            กรอกรายงานผลรายการนี้
+          </button>
+        </div>`;
+      openEl('detail-modal');
     }
 
     function openDetail(id) {
@@ -2186,6 +2462,7 @@
 
     function switchTab(id) {
       if (id === 'settings' && !isStaff) { openEl('login-modal'); return; }
+      if (id === 'dashboard' && currentTab === 'dashboard') phaseFilter = 'all';
       currentTab = id;
       TABS.forEach((t) => document.getElementById(`view-${t.id}`).classList.toggle('active', t.id === id));
       renderNavigation();
