@@ -214,6 +214,13 @@ body.is-staff .guest-only { display: none !important; }
     }
     body.sidebar-closed header > div { padding-left: 72px; }
 }
+
+/* ปุ่มเรียงลำดับบนหัวตาราง */
+.sort-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; margin-right: 8px; font: inherit; text-align: left; text-transform: inherit; letter-spacing: inherit; cursor: pointer; }
+.sort-btn:hover { color: #5eead4; }
+.sort-icon { font-size: 14px; opacity: 0.55; }
+.sort-btn.is-sorted { color: #5eead4; }
+.sort-btn.is-sorted .sort-icon { opacity: 1; }
 </style>
 </head>
 <body class="text-slate-800 antialiased min-h-screen flex flex-col overflow-x-hidden">
@@ -619,6 +626,23 @@ body.is-staff .guest-only { display: none !important; }
                     </div>
                 </div>
 
+                <!-- เรียงลำดับ (มือถือ / แท็บเล็ต) -->
+                <select id="mobile-sort" onchange="selectSort(this.value)" aria-label="เรียงลำดับข้อมูล" class="lg:hidden w-full px-3.5 py-2.5 min-h-[44px] bg-slate-50 border border-slate-200 rounded-xl text-base sm:text-sm">
+                    <option value="">เรียง: ล่าสุดก่อน (ค่าเริ่มต้น)</option>
+                    <option value="title:1">เรียง: ชื่อโครงการ: ก → ฮ</option>
+                    <option value="title:-1">เรียง: ชื่อโครงการ: ฮ → ก</option>
+                    <option value="date:1">เรียง: วันที่อัปเดต: เก่า → ใหม่</option>
+                    <option value="date:-1">เรียง: วันที่อัปเดต: ใหม่ → เก่า</option>
+                    <option value="department:1">เรียง: กลุ่มงาน: ก → ฮ</option>
+                    <option value="department:-1">เรียง: กลุ่มงาน: ฮ → ก</option>
+                    <option value="stage:1">เรียง: ความคืบหน้า: น้อย → มาก</option>
+                    <option value="stage:-1">เรียง: ความคืบหน้า: มาก → น้อย</option>
+                    <option value="execution:1">เรียง: การดำเนินการ: ก → ฮ</option>
+                    <option value="execution:-1">เรียง: การดำเนินการ: ฮ → ก</option>
+                    <option value="status:1">เรียง: สถานะ: ก → ฮ</option>
+                    <option value="status:-1">เรียง: สถานะ: ฮ → ก</option>
+                </select>
+
                 <!-- Filter Summary & Reset -->
                 <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 pt-1">
                     <span id="table-count-label">แสดงทั้งหมด 0 รายการ</span>
@@ -641,12 +665,13 @@ body.is-staff .guest-only { display: none !important; }
                     <table class="w-full text-left border-collapse">
                         <thead>
                             <tr class="bg-navy-950 text-white text-xs uppercase tracking-wider">
-                                <th class="py-4 px-6 font-semibold min-w-[280px]">ชื่อโครงการ / กิจกรรม</th>
-                                <th class="py-4 px-4 font-semibold min-w-[180px]">กลุ่มงานที่รับผิดชอบ</th>
-                                <th class="py-4 px-4 font-semibold min-w-[210px]">ระดับความคืบหน้า</th>
-                                <th class="py-4 px-4 font-semibold min-w-[190px]">การดำเนินการ / ปิดงาน BPM</th>
-                                <th class="py-4 px-4 font-semibold whitespace-nowrap">สถานะ</th>
-                                <th class="py-4 px-6 font-semibold text-right whitespace-nowrap">จัดการ</th>
+                                <th class="py-4 px-3 font-semibold min-w-[130px]"><button type="button" class="sort-btn" data-sort="title" onclick="toggleSort('title')">ชื่อโครงการ / กิจกรรม<span class="sort-icon" aria-hidden="true">↕</span></button>
+                                    <button type="button" class="sort-btn" data-sort="date" onclick="toggleSort('date')">(วันที่อัปเดต)<span class="sort-icon" aria-hidden="true">↕</span></button></th>
+                                <th class="py-4 px-3 font-semibold min-w-[130px]"><button type="button" class="sort-btn" data-sort="department" onclick="toggleSort('department')">กลุ่มงานที่รับผิดชอบ<span class="sort-icon" aria-hidden="true">↕</span></button></th>
+                                <th class="py-4 px-3 font-semibold min-w-[170px]"><button type="button" class="sort-btn" data-sort="stage" onclick="toggleSort('stage')">ระดับความคืบหน้า<span class="sort-icon" aria-hidden="true">↕</span></button></th>
+                                <th class="py-4 px-3 font-semibold min-w-[130px]"><button type="button" class="sort-btn" data-sort="execution" onclick="toggleSort('execution')">การดำเนินการ / ปิดงาน BPM<span class="sort-icon" aria-hidden="true">↕</span></button></th>
+                                <th class="py-4 px-3 font-semibold whitespace-nowrap"><button type="button" class="sort-btn" data-sort="status" onclick="toggleSort('status')">สถานะ<span class="sort-icon" aria-hidden="true">↕</span></button></th>
+                                <th class="py-4 px-3 font-semibold text-right whitespace-nowrap">จัดการ</th>
                             </tr>
                         </thead>
                         <tbody id="tracking-tbody" class="divide-y divide-slate-100 text-sm">
@@ -2022,6 +2047,53 @@ function toggleSidebar() {
     try { localStorage.setItem(SIDEBAR_KEY, closed ? '1' : '0'); } catch (e) { /* ใช้งานได้ แต่ไม่จำค่า */ }
 }
 
+/* เรียงลำดับตารางติดตาม: น้อยไปมาก -> มากไปน้อย -> กลับค่าเริ่มต้น (ล่าสุดก่อน) */
+let trackingSort = { key: '', direction: 1 };
+
+const SORT_VALUES = {
+    title: item => `${item.title} ${item.activity}`,
+    date: item => item.updatedAt,
+    department: item => item.department,
+    stage: item => item.progressStage,
+    execution: item => [item.executionType, item.closingType].filter(Boolean).join(' '),
+    status: item => item.status
+};
+
+function compareTracking(a, b) {
+    const { key, direction } = trackingSort;
+    if (!key) return byLatest(a, b);
+    const x = SORT_VALUES[key](a) || '';
+    const y = SORT_VALUES[key](b) || '';
+    if (!x !== !y) return x ? -1 : 1; // ช่องว่างอยู่ท้ายเสมอ
+    return direction * x.localeCompare(y, 'th', { numeric: true }) || byLatest(a, b);
+}
+
+function applySort(key, direction) {
+    trackingSort = { key, direction };
+    document.querySelectorAll('.sort-btn').forEach(button => {
+        const active = button.dataset.sort === key;
+        button.classList.toggle('is-sorted', active);
+        button.querySelector('.sort-icon').textContent = active ? (direction === 1 ? '↑' : '↓') : '↕';
+        const th = button.closest('th');
+        const current = th.querySelector('.sort-btn.is-sorted');
+        if (current) th.setAttribute('aria-sort', trackingSort.direction === 1 ? 'ascending' : 'descending');
+        else th.removeAttribute('aria-sort');
+    });
+    document.getElementById('mobile-sort').value = key ? `${key}:${direction}` : '';
+    renderTrackingTable();
+}
+
+function toggleSort(key) {
+    if (trackingSort.key !== key) applySort(key, 1);
+    else if (trackingSort.direction === 1) applySort(key, -1);
+    else applySort('', 1);
+}
+
+function selectSort(value) {
+    const [key, direction] = value.split(':');
+    applySort(key, Number(direction) || 1);
+}
+
 function refreshAllViews() {
     updateDashboardKPIs();
     renderCharts();
@@ -2120,6 +2192,22 @@ const donutLabels = {
     }
 };
 
+// เขียนค่าร้อยละต่อท้ายแท่งกราฟทุกกลุ่มงาน
+const barLabels = {
+    id: 'barLabels',
+    afterDatasetsDraw(chart) {
+        const { ctx } = chart;
+        const values = chart.data.datasets[0].data;
+        ctx.save();
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.font = "700 12px 'Noto Sans Thai', sans-serif";
+        ctx.fillStyle = '#0f294a';
+        chart.getDatasetMeta(0).data.forEach((bar, i) => ctx.fillText(`${values[i]}%`, bar.x + 6, bar.y));
+        ctx.restore();
+    }
+};
+
 function renderCharts() {
     // 1. Prepare Data for Bar Chart (Average progress per department derived from stage)
     const deptAverages = DEPARTMENTS.map(dept => {
@@ -2137,6 +2225,7 @@ function renderCharts() {
         if (barChartInstance) barChartInstance.destroy();
         barChartInstance = new Chart(barCtx, {
             type: 'bar',
+            plugins: [barLabels],
             data: {
                 labels: shortDeptLabels,
                 datasets: [{
@@ -2157,6 +2246,7 @@ function renderCharts() {
             },
             options: {
                 indexAxis: 'y',
+                layout: { padding: { right: 44 } },
                 responsive: true,
                 maintainAspectRatio: false,
                 plugins: {
@@ -2482,7 +2572,7 @@ function renderTrackingTable() {
         const matchStage = stageVal === 'all' || item.progressStage === stageVal;
         const matchExec = execVal === 'all' || item.executionType === execVal;
         return matchSearch && matchDept && matchStatus && matchStage && matchExec;
-    }).sort(byLatest);
+    }).sort(compareTracking);
 
     if (countLabel) {
         countLabel.textContent = `แสดง ${filtered.length} จากทั้งหมด ${projects.length} รายการ`;
@@ -2588,7 +2678,7 @@ function renderTrackingTable() {
 
             return `
                 <tr class="hover:bg-slate-50 transition-colors group">
-                    <td class="py-4 px-6">
+                    <td class="py-4 px-3">
                         <div class="font-semibold text-navy-900 group-hover:text-teal-700 transition-colors">
                             ${escapeHTML(item.title)}
                         </div>
@@ -2599,27 +2689,27 @@ function renderTrackingTable() {
                             <span class="line-clamp-1">${escapeHTML(item.details || 'ไม่มีรายละเอียดเพิ่มเติม')}</span>
                         </div>
                     </td>
-                    <td class="py-4 px-4">
+                    <td class="py-4 px-3">
                         <span class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 bg-slate-100 px-2.5 py-1 rounded-lg">
                             ${escapeHTML(item.department)}
                         </span>
                     </td>
-                    <td class="py-4 px-4">
+                    <td class="py-4 px-3">
                         <div class="mb-1.5">${getStageBadgeHTML(item.progressStage)}</div>
                         <div class="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
                             <div class="${barColor} h-1.5 rounded-full transition-all duration-300" style="width: ${pct}%"></div>
                         </div>
                     </td>
-                    <td class="py-4 px-4">
+                    <td class="py-4 px-3">
                         <div class="flex flex-col items-start gap-1">
                             ${execBadge}
                             ${closeBadge}
                         </div>
                     </td>
-                    <td class="py-4 px-4 whitespace-nowrap">
+                    <td class="py-4 px-3 whitespace-nowrap">
                         ${getStatusBadgeHTML(item.status)}
                     </td>
-                    <td class="py-4 px-6 text-right whitespace-nowrap">
+                    <td class="py-4 px-3 text-right whitespace-nowrap">
                         <div class="inline-flex items-center gap-1.5">
                             <button onclick="openDetailModal('${item.id}')" class="px-3 py-1.5 bg-slate-100 hover:bg-teal-50 text-slate-700 hover:text-teal-700 rounded-lg text-xs font-medium transition-colors inline-flex items-center gap-1" title="ดูรายละเอียด">
                                 <i data-lucide="eye" class="w-3.5 h-3.5"></i>
@@ -2645,7 +2735,7 @@ function resetFilters() {
     document.getElementById('filter-status').value = 'all';
     document.getElementById('filter-stage').value = 'all';
     document.getElementById('filter-execution').value = 'all';
-    renderTrackingTable();
+    applySort('', 1);
 }
 
 /* =====================================================================
