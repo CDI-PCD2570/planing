@@ -192,10 +192,10 @@
             กรมการพัฒนาชุมชน กระทรวงมหาดไทย
           </p>
           <h1 class="text-lg sm:text-xl lg:text-2xl font-bold leading-snug">
-            สถาบันการพัฒนาชุมชน (CDI PCD)
+            สถาบันการพัฒนาชุมชน 
           </h1>
           <p class="text-xs sm:text-sm text-slate-200 mt-0.5">
-            ระบบติดตามความคืบหน้าโครงการและกิจกรรมเพื่อการตัดสินใจผู้บริหาร
+            ระบบติดตามความคืบหน้าโครงการและกิจกรรม
           </p>
         </div>
       </div>
@@ -225,10 +225,10 @@
         <div class="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 class="text-lg sm:text-xl font-bold text-navy-900">
-              แดชบอร์ดผู้บริหาร — ภาพรวมโครงการและกิจกรรม (ไม่ทับซ้อน)
+              แดชบอร์ด — ภาพรวมโครงการและกิจกรรม
             </h2>
             <p class="text-xs sm:text-sm text-slate-500">
-              แสดงความคืบหน้าและสัดส่วนคงเหลือ (%) ที่ต้องดำเนินการต่อเป็นระยะเพื่อการตัดสินใจ
+              แสดงความคืบหน้าและสัดส่วนคงเหลือ (%) ที่ต้องดำเนินการต่อเป็นระยะ
             </p>
           </div>
           <div class="flex flex-wrap gap-2">
@@ -267,7 +267,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 class="text-sm sm:text-base font-bold text-navy-900">
-                ระยะดำเนินการเพื่อการตัดสินใจผู้บริหาร (ไม่นับซ้ำระหว่าง 2 กลุ่ม)
+                ระยะดำเนินการ
               </h3>
               <p class="text-xs text-slate-500">
                 กดเลือกระยะด้านล่างเพื่อกรองดูโครงการที่ต้องเร่งรัดและสัดส่วน % คงเหลือ
@@ -1144,7 +1144,7 @@
               กลุ่มที่ 1: โครงการที่ไม่มีกิจกรรมย่อย (${totalAll} โครงการ)
             </h3>
             <p class="text-xs text-slate-500 tabular-nums">
-              คืบหน้าเฉลี่ย ${avgPct}% · อีก ${Math.max(0, 100 - avgPct)}% จะแล้วเสร็จทั้งหมด (ข้อมูลไม่ทับซ้อนกลุ่มที่ 2)
+              คืบหน้าเฉลี่ย ${avgPct}% · อีก ${Math.max(0, 100 - avgPct)}% จะแล้วเสร็จทั้งหมด 
             </p>
           </div>
           <span class="text-xs text-slate-500 tabular-nums">แสดง ${items.length} โครงการ</span>
@@ -1200,7 +1200,7 @@
                 <th class="py-2.5 px-4">ชื่อโครงการ / กลุ่มงาน</th>
                 <th class="py-2.5 px-4">ขั้นตอนปัจจุบัน</th>
                 <th class="py-2.5 px-4">ความคืบหน้า / คงเหลือ</th>
-                <th class="py-2.5 px-4">ระยะเพื่อผู้บริหารตัดสินใจ</th>
+                <th class="py-2.5 px-4">ระยะดำเนินการ</th>
                 <th class="py-2.5 px-4">อัปเดตล่าสุด</th>
                 <th class="py-2.5 px-4 text-right">จัดการ</th>
               </tr>
@@ -1218,7 +1218,7 @@
               กลุ่มที่ 2: โครงการที่มีกิจกรรมย่อย (${totalProj} โครงการ · ${totalActs} กิจกรรม)
             </h3>
             <p class="text-xs text-slate-500 tabular-nums">
-              คืบหน้าเฉลี่ย ${avgPct}% · อีก ${Math.max(0, 100 - avgPct)}% จะแล้วเสร็จทั้งหมด (ข้อมูลไม่ทับซ้อนกลุ่มที่ 1)
+              คืบหน้าเฉลี่ย ${avgPct}% · อีก ${Math.max(0, 100 - avgPct)}% จะแล้วเสร็จทั้งหมด 
             </p>
           </div>
           <div class="flex items-center gap-2">
@@ -2161,7 +2161,7 @@
       };
       const header = [
         'ลำดับ', 'ประเภทโครงการ', 'ชื่อโครงการ', 'กิจกรรมย่อย', 'กลุ่มงาน',
-        'ขั้นตอนปัจจุบัน', 'คืบหน้า (%)', 'อีกกี่ % เสร็จ', 'ระยะผู้บริหาร',
+        'ขั้นตอนปัจจุบัน', 'คืบหน้า (%)', 'อีกกี่ % เสร็จ', 'ระยะดำเนินการ',
         'สถานะ', 'วัน-เวลาอัปเดตล่าสุด', 'รายละเอียด',
       ];
       const rows = allProjects.flatMap((p) => p.activities.map((a) => [
