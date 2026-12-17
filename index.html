@@ -285,16 +285,25 @@
                 ระยะดำเนินการ
               </h3>
               <p class="text-xs text-slate-500">
-                กดเลือกระยะด้านล่างเพื่อกรองดูโครงการที่ต้องเร่งรัดและสัดส่วน % คงเหลือ
+                แสดงจำนวนโครงการเดี่ยวและกิจกรรมย่อยแยกตามระยะ ตรงกับตารางติดตามความคืบหน้า (กดเพื่อกรอง)
               </p>
             </div>
-            <button
-              type="button"
-              onclick="setPhaseFilter('all')"
-              class="text-xs font-semibold text-teal-700 hover:text-teal-800"
-            >
-              แสดงทุกระยะ
-            </button>
+            <div class="flex items-center gap-3">
+              <button
+                type="button"
+                onclick="openTrackingPhase(phaseFilter)"
+                class="text-xs font-semibold text-navy-900 hover:text-teal-700"
+              >
+                ดูในตารางติดตาม →
+              </button>
+              <button
+                type="button"
+                onclick="setPhaseFilter('all')"
+                class="text-xs font-semibold text-teal-700 hover:text-teal-800"
+              >
+                แสดงทุกระยะ
+              </button>
+            </div>
           </div>
           <div id="dash-phases" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3"></div>
         </div>
@@ -428,14 +437,19 @@
             class="md:col-span-3 px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm"
           ></select>
           <select
+            id="f-phase"
+            onchange="renderTracking()"
+            class="md:col-span-3 px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm"
+          ></select>
+          <select
             id="f-stage"
             onchange="renderTracking()"
-            class="md:col-span-5 px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm"
+            class="md:col-span-4 px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm"
           ></select>
           <select
             id="f-exec"
             onchange="renderTracking()"
-            class="md:col-span-5 px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm"
+            class="md:col-span-3 px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm"
           ></select>
           <button
             type="button"
@@ -1027,7 +1041,7 @@
 
         const totalActs = actItems.length;
         const reportedActs = actItems.filter((a) => a.isReported).length;
-        const completedActs = actItems.filter((a) => a.status === 'เสร็จสิ้น').length;
+        const completedActs = actItems.filter(isItemDone).length;
         const inProgActs = actItems.filter((a) => a.status === 'กำลังดำเนินการ').length;
         const delayedActs = actItems.filter((a) => a.status === 'ล่าช้ากว่าแผน').length;
         const donePct = Math.round(actItems.reduce((s, a) => s + a.donePct, 0) / totalActs);
@@ -1146,22 +1160,25 @@
         </button>
       `).join('');
 
-      // 2. Executive phase cards (mutually exclusive)
+      // 2. Executive phase cards (unit-exact with Tracking table)
+      const allSubActs = hasActProjects.flatMap((p) => p.activities);
       document.getElementById('dash-phases').innerHTML = PHASES.map((ph) => {
-        const sCnt = noActProjects.filter((p) => p.phase.id === ph.id).length;
-        const mCnt = hasActProjects.filter((p) => p.phase.id === ph.id).length;
+        const sCnt = noActProjects.filter((p) => p.primaryActivity.phase.id === ph.id).length;
+        const aCnt = allSubActs.filter((a) => a.phase.id === ph.id).length;
+        const totalInPhase = sCnt + aCnt;
         const active = phaseFilter === ph.id;
+        const extra = ph.id === 'p4' ? ` (ปิดครบ ${sComp + mComp} โครงการ)` : '';
         return `
           <button type="button" onclick="setPhaseFilter('${active ? 'all' : ph.id}')"
-            class="text-left p-3.5 rounded-xl border transition-colors
+            class="text-left p-3.5 rounded-xl border transition-colors cursor-pointer
             ${active ? 'bg-teal-50 border-teal-500' : 'bg-slate-50 border-slate-200 hover:bg-white'}">
             <div class="flex items-center justify-between gap-2">
               <span class="text-xs font-bold ${ph.color}">${esc(ph.label)}</span>
-              <span class="text-sm font-bold text-navy-900 tabular-nums">${sCnt + mCnt}</span>
+              <span class="text-sm font-bold text-navy-900 tabular-nums">${totalInPhase} รายการ</span>
             </div>
             <p class="text-[11px] text-slate-600 mt-1">${esc(ph.range)}</p>
             <p class="text-[11px] text-slate-500 mt-0.5 tabular-nums">
-              โครงการเดี่ยว ${sCnt} · มีกิจกรรม ${mCnt}
+              โครงการเดี่ยว ${sCnt} · กิจกรรม ${aCnt}${extra}
             </p>
           </button>`;
       }).join('');
@@ -1170,7 +1187,7 @@
       const noActPending = noActProjects.filter((p) => !isItemDone(p.primaryActivity));
       const noActFiltered = phaseFilter === 'p4'
         ? []
-        : (phaseFilter === 'all' ? noActPending : noActPending.filter((p) => p.phase.id === phaseFilter));
+        : (phaseFilter === 'all' ? noActPending : noActPending.filter((p) => p.primaryActivity.phase.id === phaseFilter));
       const noActAvg = noActProjects.length
         ? Math.round(noActProjects.reduce((s, p) => s + p.donePct, 0) / noActProjects.length) : 0;
       document.getElementById('dash-no-act-wrap').innerHTML = renderStandaloneSection(
@@ -1179,15 +1196,18 @@
 
       // 4. Group 2: Multi-activity projects that still have active sub-activities
       const hasActPending = hasActProjects
-        .map((p) => ({ ...p, pendingActs: p.activities.filter((a) => !isItemDone(a)) }))
-        .filter((p) => p.pendingActs.length > 0);
-      const hasActFiltered = phaseFilter === 'p4'
-        ? []
-        : (phaseFilter === 'all' ? hasActPending : hasActPending.filter((p) => p.phase.id === phaseFilter));
+        .map((p) => {
+          const pending = p.activities.filter((a) => !isItemDone(a));
+          const shown = (phaseFilter === 'all' || phaseFilter === 'p4')
+            ? pending
+            : pending.filter((a) => a.phase.id === phaseFilter);
+          return { ...p, pendingActs: pending, shownActs: shown };
+        })
+        .filter((p) => (phaseFilter === 'p4' ? false : p.shownActs.length > 0));
       const hasActAvg = hasActProjects.length
         ? Math.round(hasActProjects.reduce((s, p) => s + p.donePct, 0) / hasActProjects.length) : 0;
       document.getElementById('dash-has-act-wrap').innerHTML = renderMultiSection(
-        hasActFiltered, hasActProjects.length, totalSubActs, mSubComp, hasActAvg
+        hasActPending, hasActProjects.length, totalSubActs, mSubComp, hasActAvg
       );
 
       // 5. Group 3: Dedicated Completed Section (100% Standalone + Sub-Activities)
@@ -1285,11 +1305,15 @@
 
     function renderMultiSection(items, totalProj, totalActs, doneSubCnt, avgPct) {
       const pendingSubCnt = totalActs - doneSubCnt;
+      const shownSubCnt = items.reduce((s, p) => s + p.shownActs.length, 0);
+      const subLabel = phaseFilter === 'all'
+        ? `${pendingSubCnt}/${totalActs} กิจกรรม`
+        : `${shownSubCnt}/${pendingSubCnt} กิจกรรมในระยะที่เลือก`;
       const head = `
         <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap justify-between items-center gap-2">
           <div>
             <h3 class="text-sm sm:text-base font-bold text-navy-900">
-              กลุ่มที่ 2: โครงการที่มีกิจกรรมย่อย — กำลังดำเนินการ (${pendingSubCnt}/${totalActs} กิจกรรม)
+              กลุ่มที่ 2: โครงการที่มีกิจกรรมย่อย — กำลังดำเนินการ (${subLabel})
             </h3>
             <p class="text-xs text-slate-500 tabular-nums">
               คืบหน้าเฉลี่ยทั้ง ${totalProj} โครงการ ${avgPct}% · เสร็จสมบูรณ์แล้ว ${doneSubCnt} กิจกรรม (ดูด้านล่าง)
@@ -1307,14 +1331,15 @@
       if (!items.length) {
         const msg = !pendingSubCnt
           ? 'กิจกรรมย่อยในกลุ่มที่ 2 เสร็จสิ้นสมบูรณ์ครบทั้งหมดแล้ว (ดูรายการด้านล่าง)'
-          : 'ไม่พบโครงการที่มีกิจกรรมคงค้างในระยะที่เลือก';
+          : 'ไม่พบกิจกรรมย่อยคงค้างในระยะที่เลือก';
         return `${head}<p class="p-7 text-center text-sm text-slate-500">${msg}</p>`;
       }
 
       const blocks = items.map((p, idx) => {
         const isOpen = expandedProjects.has(p.project);
         const pIdx = regProjName(p.project);
-        const subRows = p.pendingActs.map((a, aIdx) => {
+        const actList = p.shownActs || p.pendingActs;
+        const subRows = actList.map((a, aIdx) => {
           const uIdx = regDashUnit(a);
           return `
             <tr onclick="openDashUnit(${uIdx})"
@@ -1343,6 +1368,10 @@
             </tr>`;
         }).join('');
 
+        const actSum = phaseFilter === 'all'
+          ? `คงค้าง ${p.pendingActs.length}/${p.totalActs} กิจกรรม (เสร็จแล้ว ${p.completedActs})`
+          : `ระยะนี้ ${actList.length} จากคงค้าง ${p.pendingActs.length} กิจกรรม (เสร็จแล้ว ${p.completedActs})`;
+
         return `
           <div class="border-b border-slate-100 last:border-b-0">
             <div onclick="toggleProjByIdx(${pIdx})"
@@ -1353,7 +1382,7 @@
                   <span>·</span>
                   <span>${esc(p.department)}</span>
                   <span>·</span>
-                  <span class="tabular-nums">คงค้าง ${p.pendingActs.length}/${p.totalActs} กิจกรรม (เสร็จแล้ว ${p.completedActs})</span>
+                  <span class="tabular-nums">${actSum}</span>
                 </div>
                 <h4 class="font-bold text-sm text-navy-900 mt-1">${esc(p.project)}</h4>
               </div>
@@ -1378,7 +1407,7 @@
                   <button type="button" onclick="event.stopPropagation();toggleProjByIdx(${pIdx})"
                     class="px-3 py-1.5 bg-slate-100 hover:bg-teal-50 text-navy-900 hover:text-teal-800
                       rounded-lg text-xs font-semibold whitespace-nowrap">
-                    ${isOpen ? 'ซ่อนกิจกรรม ▲' : `ดูกิจกรรมคงค้าง (${p.pendingActs.length}) ▼`}
+                    ${isOpen ? 'ซ่อนกิจกรรม ▲' : `ดูกิจกรรม (${actList.length}) ▼`}
                   </button>
                 </div>
               </div>
@@ -1818,6 +1847,14 @@
     }
     function setPhaseFilter(id) {
       phaseFilter = id;
+      if (id !== 'all' && id !== 'p4') {
+        const { hasActProjects } = buildPortfolioModel();
+        hasActProjects.forEach((p) => {
+          if (p.activities.some((a) => !isItemDone(a) && a.phase.id === id)) {
+            expandedProjects.add(p.project);
+          }
+        });
+      }
       renderDashboard();
       if (id === 'p4') setTimeout(() => scrollToEl('dash-completed-wrap'), 50);
     }
@@ -1828,6 +1865,13 @@
       scopeMode = mode || 'catalog';
       switchTab('tracking');
       setScopeMode(scopeMode);
+    }
+    function openTrackingPhase(phId) {
+      resetTrackingFilters();
+      scopeMode = 'catalog';
+      document.getElementById('f-phase').value = phId || 'all';
+      switchTab('tracking');
+      setScopeMode('catalog');
     }
     function openTrackingDept(dept) {
       resetTrackingFilters();
@@ -2073,7 +2117,7 @@
     }
 
     function resetTrackingFilters() {
-      ['f-search', 'f-group', 'f-dept', 'f-status', 'f-stage', 'f-exec'].forEach((id, i) => {
+      ['f-search', 'f-group', 'f-dept', 'f-status', 'f-phase', 'f-stage', 'f-exec'].forEach((id, i) => {
         document.getElementById(id).value = i === 0 ? '' : 'all';
       });
       renderTracking();
@@ -2097,6 +2141,7 @@
               pct,
               rem: Math.max(0, 100 - pct),
               status: r.status,
+              phase: getPhaseInfo(pct, r.status),
               dt: fmtDT(r.updatedAt, savedAt(r)),
               exec: r.executionType,
               raw: r,
@@ -2112,6 +2157,7 @@
             pct: a.donePct,
             rem: a.remPct,
             status: a.status,
+            phase: a.phase,
             dt: a.updatedAt ? fmtDT(a.updatedAt, a.updatedAtMs) : 'ยังไม่มีรายงานผล',
             exec: a.executionType,
             raw: a.record,
@@ -2122,6 +2168,7 @@
       const gf = document.getElementById('f-group').value;
       const df = document.getElementById('f-dept').value;
       const sf = document.getElementById('f-status').value;
+      const pf = document.getElementById('f-phase').value;
       const stf = document.getElementById('f-stage').value;
       const ef = document.getElementById('f-exec').value;
 
@@ -2130,6 +2177,7 @@
         (gf === 'all' || (gf === 'single' ? !x.isMulti : x.isMulti)) &&
         (df === 'all' || x.department === df) &&
         (sf === 'all' || x.status === sf) &&
+        (pf === 'all' || x.phase.id === pf) &&
         (stf === 'all' || x.stage === stf) &&
         (ef === 'all' || x.exec === ef)
       ));
@@ -2162,6 +2210,7 @@
             <td class="py-3 px-3 text-xs tabular-nums">
               <div class="font-semibold text-navy-900">${esc(x.stage)}</div>
               <div class="text-teal-700">คืบหน้า ${x.pct}% · อีก ${x.rem}% เสร็จ</div>
+              <div class="text-[11px] ${x.phase.color} mt-0.5">${esc(x.phase.title)}</div>
             </td>
             <td class="py-3 px-3 text-xs ${statusCls(x.status)} whitespace-nowrap">${esc(x.status)}</td>
             <td class="py-3 px-4 text-right whitespace-nowrap">${actions}</td>
@@ -2929,6 +2978,11 @@
       ], { v: 'all', t: 'ทุกกลุ่มโครงการ' });
       fillSelect(document.getElementById('f-dept'), DEPARTMENTS, { v: 'all', t: 'ทุกกลุ่มงาน' });
       fillSelect(document.getElementById('f-status'), STATUSES, { v: 'all', t: 'ทุกสถานะ' });
+      fillSelect(
+        document.getElementById('f-phase'),
+        PHASES.map((p) => ({ v: p.id, t: p.label })),
+        { v: 'all', t: 'ทุกระยะดำเนินการ' }
+      );
       fillSelect(document.getElementById('f-stage'), STAGES.map((s) => s.label), { v: 'all', t: 'ทุกระดับความคืบหน้า' });
       fillSelect(document.getElementById('f-exec'), EXECUTIONS, { v: 'all', t: 'ทุกรูปแบบดำเนินการ' });
 
