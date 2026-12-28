@@ -85,15 +85,17 @@
     .print-only { display: none; }
 
     /* สี 60-30-10 : พื้นสว่าง 60% / กรมท่า+เขียวเดิม 30% / ปุ่มหลักเขียวเรืองแสง 10% */
-    /* การ์ดแยกตามความสำคัญ : 1 เร่งติดตาม > 2 ภาพรวม > 3 ข้อมูลประกอบ */
+    /* ลำดับการ์ด : ความคืบหน้าภาพรวม > โครงการทั้งหมด > เสร็จสิ้น > รอดำเนินการ/ล่าช้า */
     .kpi { border: 1px solid #e2e8f0; border-top: 4px solid var(--c, #1e3a5f); background: #fff;
       box-shadow: 0 2px 10px rgba(15, 41, 74, .08); }
     .kpi:hover { box-shadow: 0 8px 20px rgba(15, 41, 74, .16); }
     .kpi-alert, .kpi-main { border: 0; color: #fff; box-shadow: 0 8px 20px rgba(15, 41, 74, .22); }
     .kpi-alert { background: linear-gradient(135deg, #be123c, #881337); }
-    .kpi-main { background: linear-gradient(135deg, #091a32, #0f294a 45%, #115e59); }
+    .kpi-main { background: linear-gradient(135deg, #2563eb, #1e40af); }
     .kpi-alert p, .kpi-main p { color: #fff !important; }
     .kpi-total { --c: #1e3a5f; }
+    .kpi-bar { height: 8px; margin-top: 8px; border-radius: 99px; background: rgba(255, 255, 255, .3); overflow: hidden; }
+    .kpi-bar span { display: block; height: 100%; border-radius: 99px; background: #fff; }
     .kpi-done { --c: #10b981; }
     .card-edge { border-top: 4px solid var(--c, #1e3a5f) !important;
       box-shadow: 0 2px 10px rgba(15, 41, 74, .07); }
@@ -1182,11 +1184,12 @@
           cls: 'kpi-alert',
         },
       ];
-      document.getElementById('dash-kpis').innerHTML = [3, 1, 0, 2].map((i) => kpiDefs[i]).map((k) => `
+      document.getElementById('dash-kpis').innerHTML = [1, 0, 2, 3].map((i) => kpiDefs[i]).map((k) => `
         <button type="button" onclick="${k.action}"
           class="kpi ${k.cls} text-left rounded-xl p-5 transition cursor-pointer">
           <p class="text-xs font-medium text-slate-500">${esc(k.t)}</p>
           <p class="text-2xl sm:text-3xl font-bold mt-1.5 tabular-nums ${k.c}">${esc(k.v)}</p>
+          ${k.cls === 'kpi-main' ? `<div class="kpi-bar" aria-hidden="true"><span style="width:${overallDone}%"></span></div>` : ''}
           <p class="text-xs text-slate-500 mt-1.5 tabular-nums">${esc(k.sub)}</p>
           <p class="text-[11px] font-semibold text-teal-700 mt-2">${esc(k.hint)}</p>
         </button>
