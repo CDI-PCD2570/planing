@@ -1,7 +1,7 @@
 // อ่านตารางงบประมาณจาก BPM แล้วส่งเป็น JSON (อ่านอย่างเดียว ไม่เขียนข้อมูลใด ๆ)
 const BPM_URL =
   'https://bpm.cdd.go.th/n_bpm70/view_P3_budget.php?owner=806&priority=1&groupB=112&typeProject=1';
-  'https://bpm.cdd.go.th/n_bpm70/view_P3_budget.php?owner=806&priority=1&groupB=113&typeProject=1
+
 const clean = (html) =>
   html
     .replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, '')
