@@ -1314,9 +1314,24 @@
         </div>`;
       const { allProjects } = buildPortfolioModel();
       const money = 'py-2.5 px-3 text-right tabular-nums whitespace-nowrap';
-      const rows = items.map((x) => {
+      const rows = items.map((x, i) => {
         const m = matchBpm(x.name, allProjects);
-        return `
+        let groupRow = '';
+        if (!i || items[i - 1].group !== x.group) {
+          const list = items.filter((y) => y.group === x.group);
+          const g = (k) => list.reduce((s, y) => s + y[k], 0);
+          groupRow = `
+          <tr class="bg-slate-100 font-semibold text-navy-900">
+            <td class="py-2 px-4">กลุ่มงบ ${esc(x.group)} (${list.length} รายการ)</td>
+            <td class="${money}">${baht(g('budget'))}</td>
+            <td class="${money}">${baht(g('bpm'))}<div>${pctOf(g('bpm'), g('budget'))}%</div></td>
+            <td class="${money}">${baht(g('gfmis'))}<div>${pctOf(g('gfmis'), g('budget'))}%</div></td>
+            <td class="${money}">${baht(g('loan'))}</td>
+            <td class="${money}">${baht(g('remaining'))}</td>
+            <td></td>
+          </tr>`;
+        }
+        return groupRow + `
           <tr class="hover:bg-slate-50">
             <td class="py-2.5 px-4 min-w-[280px]">
               <div class="text-navy-900">${esc(x.name)}</div>
@@ -1334,7 +1349,8 @@
       }).join('');
       const th = 'py-2.5 px-3 text-right sticky top-0 bg-slate-50';
 
-      mount.innerHTML = head(`${items.length} รายการ · ข้อมูล ณ ${esc(new Date(bpmData.checkedAt).toLocaleString('th-TH'))}`) + `
+      mount.innerHTML = head(`${items.length} รายการ · ข้อมูล ณ ${esc(new Date(bpmData.checkedAt).toLocaleString('th-TH'))}${
+        bpmData.warning ? ` · <span class="text-rose-600">ข้อมูลไม่ครบ (${esc(bpmData.warning)}) ยอดรวมจึงยังไม่สมบูรณ์</span>` : ''}`) + `
         <div class="p-4 grid grid-cols-2 xl:grid-cols-4 gap-3">
           ${tile('งบประมาณที่ได้รับ', baht(t.budget), 'บาท')}
           ${tile('เบิกจ่าย (BPM)', baht(t.bpm), `${pctOf(t.bpm, t.budget)}% ของงบ`)}
