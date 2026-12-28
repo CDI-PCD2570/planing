@@ -24,7 +24,49 @@ select:disabled {
     cursor: not-allowed;
     opacity: 0.95;
 }
+.btn-glowing-3d {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 28px;
+    font-size: 18px;
+    font-weight: 600;
+    color: #ffffff;
+    background: linear-gradient(135deg, #00d2ff, #0066cc);
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    border-radius: 12px;
+    cursor: pointer;
+    position: relative;
+    font-family: 'Prompt', sans-serif;
+    
+    /* มิติ 3D (ขอบนูนและเงาใต้ปุ่ม) */
+    box-shadow: 
+        0 4px 0 #004499,                 /* ขอบนูนด้านล่างแบบ 3D */
+        0 8px 20px rgba(0, 210, 255, 0.4), /* แสงเรืองแสงด้านนอก (Outer Glow) */
+        inset 0 2px 4px rgba(255, 255, 255, 0.6), /* ไฮไลต์ขอบบนในปุ่ม */
+        inset 0 -2px 6px rgba(0, 0, 0, 0.2);
+        
+    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+    transition: all 0.2s ease-in-out;
+}
 
+/* เอฟเฟกต์ตอน Hover (เรืองแสงแรงขึ้น) */
+.btn-glowing-3d:hover {
+    transform: translateY(-2px);
+    box-shadow: 
+        0 6px 0 #004499,
+        0 12px 30px rgba(0, 210, 255, 0.6),
+        inset 0 2px 4px rgba(255, 255, 255, 0.8);
+    filter: brightness(1.1);
+}
+
+/* เอฟเฟกต์ตอนกด (ยุบตัวลง) */
+.btn-glowing-3d:active {
+    transform: translateY(3px);
+    box-shadow: 
+        0 1px 0 #004499,
+        0 4px 10px rgba(0, 210, 255, 0.3);
+}
 /* =====================================================================
    PRINT REPORT STYLES (@media print)
 ====================================================================== */
