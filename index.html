@@ -339,6 +339,9 @@
           <div id="dash-phases" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3"></div>
         </div>
 
+        <!-- งบประมาณจาก BPM -->
+        <div id="dash-bpm" class="card-edge no-print bg-white rounded-xl border border-slate-200 overflow-hidden"></div>
+
         <!-- Group 1: Standalone Projects (Active / Pending) -->
         <div id="dash-no-act-wrap" class="card-edge no-print bg-white rounded-xl border border-slate-200 overflow-hidden"></div>
 
@@ -1250,9 +1253,110 @@
       document.getElementById('dash-completed-wrap').innerHTML = renderCompletedSection(completedItems);
 
       // 6. Charts, Recent 5 updates & Print Report
+      renderBpm();
       renderCharts(allProjects);
       renderRecentUpdates();
       renderPrintReport(noActProjects, hasActProjects, overallDone, completedItems.length);
+    }
+
+    // ---------- งบประมาณจาก BPM (ผ่าน /api/bpm) ----------
+    let bpmData = null;
+
+    async function loadBpm() {
+      bpmData = null;
+      renderBpm();
+      try {
+        const res = await fetch('/api/bpm');
+        bpmData = await res.json();
+      } catch {
+        bpmData = { ok: false, error: 'เรียกข้อมูลงบประมาณไม่สำเร็จ' };
+      }
+      renderBpm();
+    }
+
+    const bpmKey = (s) => String(s).toLowerCase().replace(/&/g, 'and').replace(/([a-z])\1{2,}/g, '$1$1').replace(/[^a-z0-9ก-๙]/g, '');
+    const baht = (n) => Number(n).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const pctOf = (n, d) => (d ? ((n / d) * 100).toFixed(2) : '0.00');
+
+    // จับคู่อัตโนมัติจากชื่อ: กิจกรรมก่อน ถ้าไม่พบจึงใช้ระดับโครงการ
+    function matchBpm(name, allProjects) {
+      const key = bpmKey(name);
+      const longest = (list) => list
+        .filter((x) => x.k.length >= 8 && key.includes(x.k))
+        .sort((a, b) => b.k.length - a.k.length)[0];
+      const act = longest(allProjects.flatMap((p) => p.activities)
+        .filter((a) => a.activity !== DEFAULT_ACT)
+        .map((a) => ({ k: bpmKey(a.activity), pct: a.donePct, level: 'กิจกรรม' })));
+      return act || longest(allProjects.map((p) => ({ k: bpmKey(p.project), pct: p.donePct, level: 'โครงการ' })));
+    }
+
+    function renderBpm() {
+      const mount = document.getElementById('dash-bpm');
+      const head = (extra) => `
+        <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap justify-between items-center gap-2">
+          <div>
+            <h3 class="text-sm sm:text-base font-bold text-navy-900">งบประมาณและการเบิกจ่าย (จาก BPM)</h3>
+            <p class="text-xs text-slate-500 tabular-nums">${extra}</p>
+          </div>
+          <button type="button" onclick="loadBpm()" class="text-xs font-semibold text-teal-700 hover:underline">โหลดงบใหม่</button>
+        </div>`;
+      if (!bpmData) { mount.innerHTML = head('กำลังโหลดข้อมูลจาก BPM...'); return; }
+      if (!bpmData.ok) { mount.innerHTML = head(esc(bpmData.error || 'ไม่มีข้อมูล')); return; }
+
+      const items = bpmData.items;
+      const sum = (k) => items.reduce((s, x) => s + x[k], 0);
+      const t = bpmData.total || { budget: sum('budget'), bpm: sum('bpm'), gfmis: sum('gfmis'), remaining: sum('remaining') };
+      const tile = (label, value, note) => `
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+          <p class="text-xs text-slate-500">${label}</p>
+          <p class="text-lg font-bold text-navy-900 tabular-nums">${value}</p>
+          <p class="text-[11px] text-slate-500 tabular-nums">${note}</p>
+        </div>`;
+      const { allProjects } = buildPortfolioModel();
+      const money = 'py-2.5 px-3 text-right tabular-nums whitespace-nowrap';
+      const rows = items.map((x) => {
+        const m = matchBpm(x.name, allProjects);
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-4 min-w-[280px]">
+              <div class="text-navy-900">${esc(x.name)}</div>
+              <div class="text-[11px] text-slate-400 tabular-nums">${esc(x.code)}</div>
+            </td>
+            <td class="${money}">${baht(x.budget)}</td>
+            <td class="${money}">${baht(x.bpm)}<div class="text-teal-700">${pctOf(x.bpm, x.budget)}%</div></td>
+            <td class="${money}">${baht(x.gfmis)}<div class="text-teal-700">${pctOf(x.gfmis, x.budget)}%</div></td>
+            <td class="${money}">${baht(x.loan)}</td>
+            <td class="${money}">${baht(x.remaining)}</td>
+            <td class="py-2.5 px-4 text-right whitespace-nowrap">${m
+              ? `<span class="font-semibold text-navy-900">${m.pct}%</span><div class="text-[11px] text-slate-400">ระดับ${m.level}</div>`
+              : '<span class="text-slate-400">ยังไม่จับคู่</span>'}</td>
+          </tr>`;
+      }).join('');
+      const th = 'py-2.5 px-3 text-right sticky top-0 bg-slate-50';
+
+      mount.innerHTML = head(`${items.length} รายการ · ข้อมูล ณ ${esc(new Date(bpmData.checkedAt).toLocaleString('th-TH'))}`) + `
+        <div class="p-4 grid grid-cols-2 xl:grid-cols-4 gap-3">
+          ${tile('งบประมาณที่ได้รับ', baht(t.budget), 'บาท')}
+          ${tile('เบิกจ่าย (BPM)', baht(t.bpm), `${pctOf(t.bpm, t.budget)}% ของงบ`)}
+          ${tile('เบิกจ่าย (GFMIS)', baht(t.gfmis), `${pctOf(t.gfmis, t.budget)}% ของงบ`)}
+          ${tile('คงเหลือ', baht(t.remaining), `${pctOf(t.remaining, t.budget)}% ของงบ`)}
+        </div>
+        <div class="overflow-auto max-h-[420px] border-t border-slate-100">
+          <table class="w-full text-left text-xs">
+            <thead>
+              <tr class="text-slate-600">
+                <th class="py-2.5 px-4 sticky top-0 bg-slate-50">กิจกรรม / รหัสงบประมาณ</th>
+                <th class="${th}">งบที่ได้รับ</th>
+                <th class="${th}">เบิกจ่าย BPM</th>
+                <th class="${th}">เบิกจ่าย GFMIS</th>
+                <th class="${th}">เงินยืม</th>
+                <th class="${th}">คงเหลือ</th>
+                <th class="${th}">ความคืบหน้างาน</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">${rows}</tbody>
+          </table>
+        </div>`;
     }
 
     function renderStandaloneSection(items, totalAll, pendingTotal, doneCnt, avgPct) {
@@ -3079,6 +3183,7 @@
         }
       } catch {}
 
+      loadBpm();
       await loadAllData(false);
       let rtTimer = null;
       const scheduleReload = () => {
