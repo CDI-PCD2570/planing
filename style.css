@@ -1,101 +1,86 @@
-/* Custom Scrollbar & Smooth Transitions */
-html, body {
-    font-family: 'Noto Sans Thai', sans-serif;
-    background-color: #f8fafc;
-    overflow-x: hidden;
-    max-width: 100vw;
+body {
+  font-family: 'Noto Sans Thai', sans-serif;
+  background: #f8fafc;
+  color: #1e293b;
 }
-h1, h2, h3, h4, .font-heading {
-    font-family: 'Prompt', sans-serif;
+h1, h2, h3, h4, h5, .font-heading {
+  font-family: 'Prompt', 'Noto Sans Thai', sans-serif;
 }
-/* Toast Animation */
-@keyframes slideInRight {
-    from { transform: translateX(100%); opacity: 0; }
-    to { transform: translateX(0); opacity: 1; }
+.tabular-nums { font-variant-numeric: tabular-nums; }
+.view-section { display: none; }
+.view-section.active { display: block; animation: fadeIn .18s ease-out; }
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
 }
-.toast-enter {
-    animation: slideInRight 0.3s ease-out forwards;
+#sidebar.collapsed { width: 76px !important; }
+#sidebar.collapsed .sb-hide { display: none !important; }
+#sidebar.collapsed .sb-btn {
+  justify-content: center;
+  padding-left: .5rem;
+  padding-right: .5rem;
 }
-/* Locked Select Appearance */
-select:disabled {
-    background-color: #f1f5f9 !important;
-    color: #334155 !important;
-    border-color: #cbd5e1 !important;
-    cursor: not-allowed;
-    opacity: 0.95;
+.print-only { display: none; }
+
+/* การ์ดสีกรมท่า แยกขอบเขตชัดเจน */
+.card-red {
+  background: linear-gradient(145deg, #1e3a5f, #0f294a);
+  border: 1px solid #0f294a;
+  box-shadow: 0 6px 16px rgba(15, 41, 74, .22);
+  color: #fff;
+}
+.card-red:hover { filter: brightness(1.1); }
+.card-edge {
+  border-color: #cbd5e1 !important;
+  border-top: 4px solid #1e3a5f !important;
+  box-shadow: 0 2px 10px rgba(15, 41, 74, .08);
 }
 
-/* =====================================================================
-   PRINT REPORT STYLES (@media print)
-====================================================================== */
+/* ปุ่มหลัก: กรอกแบบฟอร์ม (สี accent ใช้เฉพาะปุ่มนี้) */
+.btn-main {
+  background: linear-gradient(180deg, #0f8279, #0f6b64) !important;
+  color: #ffffff !important;
+  font-weight: 700;
+  border: 1px solid #5eead4;
+  box-shadow: 0 4px 0 #0b4a45, 0 0 14px 3px rgba(20, 184, 166, .6);
+  animation: glow 1.8s ease-in-out infinite;
+}
+.btn-main:hover { filter: brightness(1.06); }
+.btn-main:active { transform: translateY(3px); box-shadow: 0 1px 0 #0b4a45; animation: none; }
+@keyframes glow {
+  50% { box-shadow: 0 4px 0 #0b4a45, 0 0 24px 8px rgba(20, 184, 166, .85); }
+}
+@media (prefers-reduced-motion: reduce) { .btn-main { animation: none; } }
 @media print {
-    @page {
-        size: A4 landscape;
-        margin: 12mm 10mm;
-    }
-    html, body {
-        background-color: #ffffff !important;
-        color: #0f172a !important;
-        font-size: 11pt;
-        overflow: visible !important;
-        max-width: none !important;
-        -webkit-print-color-adjust: exact !important;
-        print-color-adjust: exact !important;
-    }
-    /* Hide non-printable UI elements */
-    nav,
-    header,
-    footer,
-    .no-print,
-    #view-tracking,
-    #view-form,
-    #view-settings,
-    #form-modal,
-    #detail-modal,
-    #toast-container {
-        display: none !important;
-    }
-    main {
-        max-width: 100% !important;
-        padding: 0 !important;
-        margin: 0 !important;
-    }
-    #view-dashboard {
-        display: block !important;
-    }
-    /* Show official print header & complete report table */
-    #print-official-header {
-        display: block !important;
-    }
-    #print-complete-report-section {
-        display: block !important;
-        page-break-before: auto;
-    }
-    /* Hide interactive dashboard preview table/cards in print mode */
-    #dashboard-interactive-preview {
-        display: none !important;
-    }
-    /* Clean card borders for print */
-    .print-card {
-        box-shadow: none !important;
-        border: 1px solid #cbd5e1 !important;
-        break-inside: avoid;
-    }
-    #print-report-table {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 9.5pt;
-    }
-    #print-report-table th,
-    #print-report-table td {
-        border: 1px solid #94a3b8 !important;
-        padding: 6px 8px !important;
-        vertical-align: top;
-    }
-    #print-report-table thead {
-        display: table-header-group;
-    }
-    #print-report-table tr {
-        break-inside: avoid;
-    }
+  @page { size: A4 landscape; margin: 8mm; }
+  body { background: #fff !important; }
+  .no-print { display: none !important; }
+  .print-only { display: block !important; }
+  .view-section { display: none !important; }
+  #view-dashboard { display: block !important; }
+  .print-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 7.8pt;
+    line-height: 1.32;
+  }
+  .print-table thead { display: table-header-group; }
+  .print-table tr { break-inside: avoid; page-break-inside: avoid; }
+  #print-table-wrap h3 { break-after: avoid; page-break-after: avoid; }
+  .print-table th, .print-table td {
+    border: 1px solid #cbd5e1;
+    padding: 3.5px 5px;
+    vertical-align: top;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+  }
+  .print-table thead th {
+    background: #f1f5f9 !important;
+    color: #0f172a !important;
+    font-weight: 700;
+    border-bottom: 1.5px solid #0f294a;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
 }
