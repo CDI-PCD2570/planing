@@ -1,6 +1,8 @@
 // อ่านตารางงบประมาณจาก BPM แล้วส่งเป็น JSON (อ่านอย่างเดียว ไม่เขียนข้อมูลใด ๆ)
-const BPM_URL =
-  'https://bpm.cdd.go.th/n_bpm70/view_P3_budget.php?owner=806&priority=1&groupB=112&typeProject=1';
+// เพิ่มกลุ่มงบได้โดยเติมเลขใน GROUPS
+const GROUPS = ['112', '113'];
+const bpmUrl = (group) =>
+  `https://bpm.cdd.go.th/n_bpm70/view_P3_budget.php?owner=806&priority=1&groupB=${group}&typeProject=1`;
 
 const clean = (html) =>
   html
@@ -60,22 +62,43 @@ function toData(rows) {
   return { items, total };
 }
 
+const FIELDS = ['budget', 'loan', 'committed', 'procured', 'bpm', 'gfmis', 'returned', 'remaining'];
+
+async function loadGroup(group) {
+  const r = await fetch(bpmUrl(group), {
+    signal: AbortSignal.timeout(8000),
+    headers: { 'User-Agent': 'CDI-PCD/1.0 (+https://cdipcd.vercel.app)' },
+  });
+  if (!r.ok) throw new Error(`สถานะ ${r.status}`);
+  const { html } = decode(Buffer.from(await r.arrayBuffer()), r.headers.get('content-type'));
+  const data = toData(parseRows(html));
+  if (!data.items.length) throw new Error('ไม่พบตารางงบประมาณ');
+  return data;
+}
+
 module.exports = async (req, res) => {
-  const out = { ok: false, checkedAt: new Date().toISOString() };
-  try {
-    const r = await fetch(BPM_URL, {
-      signal: AbortSignal.timeout(8000),
-      headers: { 'User-Agent': 'CDI-PCD/1.0 (+https://cdipcd.vercel.app)' },
+  const results = await Promise.allSettled(GROUPS.map(loadGroup));
+  const items = [];
+  const total = Object.fromEntries(FIELDS.map((f) => [f, 0]));
+  const failed = [];
+  results.forEach((result, i) => {
+    if (result.status === 'rejected') {
+      const err = result.reason;
+      failed.push(`กลุ่ม ${GROUPS[i]}: ${(err.cause && err.cause.code) || err.message}`);
+      return;
+    }
+    const data = result.value;
+    data.items.forEach((x) => items.push({ group: GROUPS[i], ...x }));
+    FIELDS.forEach((f) => {
+      total[f] += data.total ? data.total[f] : data.items.reduce((s, x) => s + x[f], 0);
     });
-    const { html } = decode(Buffer.from(await r.arrayBuffer()), r.headers.get('content-type'));
-    Object.assign(out, toData(parseRows(html)));
-    out.ok = r.ok && out.items.length > 0;
-    if (!out.ok) out.error = r.ok ? 'ไม่พบตารางงบประมาณในหน้า BPM' : `BPM ตอบกลับสถานะ ${r.status}`;
-  } catch (err) {
-    out.error = 'เชื่อมต่อ BPM ไม่ได้ (' + ((err.cause && err.cause.code) || err.name) + ')';
-  }
-  // พักผลไว้ 15 นาที ลดการเรียก BPM ซ้ำ ๆ
-  res.setHeader('Cache-Control', out.ok ? 's-maxage=900, stale-while-revalidate=3600' : 'no-store');
+  });
+
+  const out = { ok: items.length > 0, checkedAt: new Date().toISOString(), items, total, warning: failed.join(' · ') };
+  if (!out.ok) out.error = 'ดึงข้อมูลจาก BPM ไม่ได้ (' + out.warning + ')';
+
+  // พักผลไว้ 15 นาที เฉพาะเมื่อดึงได้ครบทุกกลุ่ม
+  res.setHeader('Cache-Control', out.ok && !failed.length ? 's-maxage=900, stale-while-revalidate=3600' : 'no-store');
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.end(JSON.stringify(out));
 };
