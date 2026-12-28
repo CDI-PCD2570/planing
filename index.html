@@ -46,77 +46,19 @@
               900: '#0f294a',
               950: '#091a32',
             },
+            // สี 60-30-10 : พื้นสว่าง 60% / กรมท่า 30% / teal 10% (เฉพาะปุ่มกรอกแบบฟอร์ม)
+            // คลาส teal ที่อื่นจึงกำหนดเป็นเฉดกรมท่า
             teal: {
-              50: '#f0fdfa',
-              100: '#ccfbf1',
-              500: '#14b8a6',
-              600: '#0d9488',
-              700: '#0f766e',
-              800: '#115e59',
+              50: '#f0f4f8', 100: '#d9e2ec', 200: '#bcccdc', 300: '#bcccdc',
+              400: '#9fb3c8', 500: '#486581', 600: '#27496d', 700: '#1e3a5f',
+              800: '#102a43',
             },
           },
         },
       },
     };
   </script>
-  <style>
-    body {
-      font-family: 'Noto Sans Thai', sans-serif;
-      background: #f8fafc;
-      color: #1e293b;
-    }
-    h1, h2, h3, h4, h5, .font-heading {
-      font-family: 'Prompt', 'Noto Sans Thai', sans-serif;
-    }
-    .tabular-nums { font-variant-numeric: tabular-nums; }
-    .view-section { display: none; }
-    .view-section.active { display: block; animation: fadeIn .18s ease-out; }
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(4px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-    #sidebar.collapsed { width: 76px !important; }
-    #sidebar.collapsed .sb-hide { display: none !important; }
-    #sidebar.collapsed .sb-btn {
-      justify-content: center;
-      padding-left: .5rem;
-      padding-right: .5rem;
-    }
-    .print-only { display: none; }
-    @media print {
-      @page { size: A4 landscape; margin: 8mm; }
-      body { background: #fff !important; }
-      .no-print { display: none !important; }
-      .print-only { display: block !important; }
-      .view-section { display: none !important; }
-      #view-dashboard { display: block !important; }
-      .print-table {
-        width: 100%;
-        border-collapse: collapse;
-        table-layout: fixed;
-        font-size: 7.8pt;
-        line-height: 1.32;
-      }
-      .print-table thead { display: table-header-group; }
-      .print-table tr { break-inside: avoid; page-break-inside: avoid; }
-      #print-table-wrap h3 { break-after: avoid; page-break-after: avoid; }
-      .print-table th, .print-table td {
-        border: 1px solid #cbd5e1;
-        padding: 3.5px 5px;
-        vertical-align: top;
-        word-break: break-word;
-        overflow-wrap: anywhere;
-      }
-      .print-table thead th {
-        background: #f1f5f9 !important;
-        color: #0f172a !important;
-        font-weight: 700;
-        border-bottom: 1.5px solid #0f294a;
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-      }
-    }
-  </style>
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body class="min-h-screen flex flex-col lg:flex-row antialiased">
   <!-- Desktop Sidebar -->
@@ -249,25 +191,24 @@
           <div class="flex flex-wrap gap-2">
             <button
               type="button"
-              onclick="loadAllData(true)"
-              class="px-3.5 py-2 min-h-[40px] bg-white hover:bg-slate-50 text-slate-700
-                border border-slate-300 rounded-xl text-sm font-medium whitespace-nowrap"
+              onclick="openReportFor()"
+              class="btn-main px-6 py-2 min-h-[44px] rounded-xl text-base whitespace-nowrap mr-2"
             >
-              โหลดข้อมูลล่าสุด
+              + กรอกแบบฟอร์ม
             </button>
             <button
               type="button"
               onclick="printDashboard()"
-              class="px-4 py-2 min-h-[40px] bg-teal-600 hover:bg-teal-700 text-white
-                rounded-xl text-sm font-medium whitespace-nowrap"
+              class="px-4 py-2 min-h-[40px] bg-white hover:bg-slate-50 text-navy-800
+                border border-slate-300 rounded-xl text-sm font-medium whitespace-nowrap"
             >
               พิมพ์รายงาน
             </button>
             <button
               type="button"
               onclick="exportCSV()"
-              class="px-4 py-2 min-h-[40px] bg-navy-800 hover:bg-navy-900 text-white
-                rounded-xl text-sm font-medium whitespace-nowrap"
+              class="px-4 py-2 min-h-[40px] bg-white hover:bg-slate-50 text-navy-800
+                border border-slate-300 rounded-xl text-sm font-medium whitespace-nowrap"
             >
               ส่งออก CSV
             </button>
@@ -278,7 +219,7 @@
         <div id="dash-kpis" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"></div>
 
         <!-- Executive Phase Decision Strip -->
-        <div class="no-print bg-white rounded-xl border border-slate-200 p-4 sm:p-5 space-y-3">
+        <div class="card-edge no-print bg-white rounded-xl border border-slate-200 p-4 sm:p-5 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 class="text-sm sm:text-base font-bold text-navy-900">
@@ -309,17 +250,17 @@
         </div>
 
         <!-- Group 1: Standalone Projects (Active / Pending) -->
-        <div id="dash-no-act-wrap" class="no-print bg-white rounded-xl border border-slate-200 overflow-hidden"></div>
+        <div id="dash-no-act-wrap" class="card-edge no-print bg-white rounded-xl border border-slate-200 overflow-hidden"></div>
 
         <!-- Group 2: Multi-Activity Projects (Active / Pending Sub-Activities) -->
-        <div id="dash-has-act-wrap" class="no-print bg-white rounded-xl border border-slate-200 overflow-hidden"></div>
+        <div id="dash-has-act-wrap" class="card-edge no-print bg-white rounded-xl border border-slate-200 overflow-hidden"></div>
 
         <!-- Group 3: Completed Projects & Sub-Activities (100%) -->
-        <div id="dash-completed-wrap" class="no-print bg-white rounded-xl border border-emerald-200 overflow-hidden"></div>
+        <div id="dash-completed-wrap" class="card-edge no-print bg-white rounded-xl border border-emerald-200 overflow-hidden"></div>
 
         <!-- Analytics Charts -->
         <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
-          <div class="xl:col-span-2 bg-white rounded-xl p-5 border border-slate-200">
+          <div class="card-edge xl:col-span-2 bg-white rounded-xl p-5 border border-slate-200">
             <h4 class="text-sm sm:text-base font-bold text-navy-900">
               ความคืบหน้าเฉลี่ยของโครงการแยกตามกลุ่มงาน (%)
             </h4>
@@ -328,7 +269,7 @@
             </p>
             <div class="h-[290px] sm:h-[310px]"><canvas id="deptChart"></canvas></div>
           </div>
-          <div class="bg-white rounded-xl p-5 border border-slate-200">
+          <div class="card-edge bg-white rounded-xl p-5 border border-slate-200">
             <h4 class="text-sm sm:text-base font-bold text-navy-900">
               สัดส่วนโครงการตามระยะความคืบหน้า
             </h4>
@@ -340,7 +281,7 @@
         </div>
 
         <!-- Recent 5 Updates -->
-        <div class="no-print bg-white rounded-xl border border-slate-200 overflow-hidden">
+        <div class="card-edge no-print bg-white rounded-xl border border-slate-200 overflow-hidden">
           <div class="px-5 py-3.5 border-b border-slate-100 flex flex-wrap justify-between items-center gap-2">
             <div>
               <h4 class="text-sm sm:text-base font-bold text-navy-900">
@@ -413,7 +354,7 @@
           </div>
         </div>
 
-        <div class="bg-white p-4 rounded-xl border border-slate-200 grid grid-cols-1 md:grid-cols-12 gap-3">
+        <div class="card-edge bg-white p-4 rounded-xl border border-slate-200 grid grid-cols-1 md:grid-cols-12 gap-3">
           <input
             id="f-search"
             type="text"
@@ -460,7 +401,7 @@
           </button>
         </div>
 
-        <div id="tracking-body" class="bg-white rounded-xl border border-slate-200 overflow-hidden"></div>
+        <div id="tracking-body" class="card-edge bg-white rounded-xl border border-slate-200 overflow-hidden"></div>
       </section>
 
       <!-- VIEW 3: INLINE FORM -->
@@ -982,7 +923,7 @@
         const act = currentTab === t.id;
         return `<button type="button" onclick="switchTab('${t.id}')" title="${esc(t.label)}"
           class="sb-btn w-full flex items-center gap-3 px-3.5 py-2.5 min-h-[44px] rounded-xl text-sm font-medium
-          ${act ? 'bg-teal-600 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white'}">
+          ${t.id === 'form' ? 'btn-main my-2' : act ? 'bg-teal-600 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white'}">
           <i data-lucide="${t.icon}" class="w-5 h-5 shrink-0"></i>
           <span class="sb-hide truncate whitespace-nowrap">${esc(t.label)}</span>
         </button>`;
@@ -992,7 +933,7 @@
         const act = currentTab === t.id;
         return `<button type="button" onclick="switchTab('${t.id}')"
           class="flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-medium
-          ${act ? 'text-teal-700 bg-teal-50 font-semibold' : 'text-slate-500'}">
+          ${t.id === 'form' ? 'btn-main mb-1' : act ? 'text-teal-700 bg-teal-50 font-semibold' : 'text-slate-500'}">
           <i data-lucide="${t.icon}" class="w-4 h-4 mb-0.5"></i>
           <span class="truncate">${esc(t.short)}</span>
         </button>`;
@@ -1151,12 +1092,11 @@
       ];
       document.getElementById('dash-kpis').innerHTML = kpiDefs.map((k) => `
         <button type="button" onclick="${k.action}"
-          class="text-left bg-white hover:bg-slate-50/70 hover:border-teal-400 rounded-xl p-5
-            border border-slate-200 transition-colors cursor-pointer">
-          <p class="text-xs font-medium text-slate-500">${esc(k.t)}</p>
-          <p class="text-2xl sm:text-3xl font-bold mt-1.5 tabular-nums ${k.c}">${esc(k.v)}</p>
-          <p class="text-xs text-slate-500 mt-1.5 tabular-nums">${esc(k.sub)}</p>
-          <p class="text-[11px] font-semibold text-teal-700 mt-2">${esc(k.hint)}</p>
+          class="card-red text-left rounded-xl p-5 transition cursor-pointer">
+          <p class="text-xs font-medium text-slate-200">${esc(k.t)}</p>
+          <p class="text-2xl sm:text-3xl font-bold mt-1.5 tabular-nums text-white">${esc(k.v)}</p>
+          <p class="text-xs text-slate-200 mt-1.5 tabular-nums">${esc(k.sub)}</p>
+          <p class="text-[11px] font-semibold text-white underline underline-offset-2 mt-2">${esc(k.hint)}</p>
         </button>
       `).join('');
 
@@ -1170,7 +1110,7 @@
         const extra = ph.id === 'p4' ? ` (ปิดครบ ${sComp + mComp} โครงการ)` : '';
         return `
           <button type="button" onclick="setPhaseFilter('${active ? 'all' : ph.id}')"
-            class="text-left p-3.5 rounded-xl border transition-colors cursor-pointer
+            class="card-edge text-left p-3.5 rounded-xl border transition-colors cursor-pointer
             ${active ? 'bg-teal-50 border-teal-500' : 'bg-slate-50 border-slate-200 hover:bg-white'}">
             <div class="flex items-center justify-between gap-2">
               <span class="text-xs font-bold ${ph.color}">${esc(ph.label)}</span>
@@ -1557,7 +1497,7 @@
           labels: deptStats.map((d) => shortDeptName(d.dept)),
           datasets: [{
             data: deptStats.map((d) => d.avg),
-            backgroundColor: '#0d9488',
+            backgroundColor: '#1e3a5f',
             borderRadius: 6,
             maxBarThickness: 20,
           }],
@@ -1797,7 +1737,7 @@
           <td style="text-align:center">${idx}</td>
           <td>
             <div style="font-weight:600;color:#0f172a">${esc(title)}</div>
-            ${act ? `<div style="color:#0f766e;margin-top:1px">· ${esc(act)}</div>` : ''}
+            ${act ? `<div style="color:#1e3a5f;margin-top:1px">· ${esc(act)}</div>` : ''}
           </td>
           <td>${esc(shortDeptName(dept))}</td>
           <td>${esc(stage)}</td>
