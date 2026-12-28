@@ -83,6 +83,36 @@
       padding-right: .5rem;
     }
     .print-only { display: none; }
+
+    /* สี 60-30-10 : พื้นสว่าง 60% / กรมท่า+เขียวเดิม 30% / ปุ่มหลักเขียวเรืองแสง 10% */
+    /* การ์ดแยกตามความสำคัญ : 1 เร่งติดตาม > 2 ภาพรวม > 3 ข้อมูลประกอบ */
+    .kpi { border: 1px solid #e2e8f0; border-top: 4px solid var(--c, #1e3a5f); background: #fff;
+      box-shadow: 0 2px 10px rgba(15, 41, 74, .08); }
+    .kpi:hover { box-shadow: 0 8px 20px rgba(15, 41, 74, .16); }
+    .kpi-alert, .kpi-main { border: 0; color: #fff; box-shadow: 0 8px 20px rgba(15, 41, 74, .22); }
+    .kpi-alert { background: linear-gradient(135deg, #be123c, #881337); }
+    .kpi-main { background: linear-gradient(135deg, #091a32, #0f294a 45%, #115e59); }
+    .kpi-alert p, .kpi-main p { color: #fff !important; }
+    .kpi-total { --c: #1e3a5f; }
+    .kpi-done { --c: #10b981; }
+    .card-edge { border-top: 4px solid var(--c, #1e3a5f) !important;
+      box-shadow: 0 2px 10px rgba(15, 41, 74, .07); }
+
+    /* ปุ่มหลัก: กรอกแบบฟอร์ม (นูน เรืองแสง) */
+    .btn-main {
+      background: linear-gradient(180deg, #0f8279, #0f6b64) !important;
+      color: #fff !important;
+      font-weight: 700;
+      border: 1px solid #5eead4;
+      box-shadow: 0 4px 0 #0b4a45, 0 0 14px 3px rgba(20, 184, 166, .6);
+      animation: glow 1.8s ease-in-out infinite;
+    }
+    .btn-main:hover { filter: brightness(1.08); }
+    .btn-main:active { transform: translateY(3px); box-shadow: 0 1px 0 #0b4a45; animation: none; }
+    @keyframes glow {
+      50% { box-shadow: 0 4px 0 #0b4a45, 0 0 24px 8px rgba(20, 184, 166, .85); }
+    }
+    @media (prefers-reduced-motion: reduce) { .btn-main { animation: none; } }
     @media print {
       @page { size: A4 landscape; margin: 8mm; }
       body { background: #fff !important; }
@@ -249,16 +279,15 @@
           <div class="flex flex-wrap gap-2">
             <button
               type="button"
-              onclick="loadAllData(true)"
-              class="px-3.5 py-2 min-h-[40px] bg-white hover:bg-slate-50 text-slate-700
-                border border-slate-300 rounded-xl text-sm font-medium whitespace-nowrap"
+              onclick="openReportFor()"
+              class="btn-main px-6 py-2 min-h-[44px] rounded-xl text-base whitespace-nowrap mr-2"
             >
-              โหลดข้อมูลล่าสุด
+              + กรอกแบบฟอร์ม
             </button>
             <button
               type="button"
               onclick="printDashboard()"
-              class="px-4 py-2 min-h-[40px] bg-teal-600 hover:bg-teal-700 text-white
+              class="px-4 py-2 min-h-[40px] bg-white hover:bg-slate-50 text-navy-900 border border-slate-300
                 rounded-xl text-sm font-medium whitespace-nowrap"
             >
               พิมพ์รายงาน
@@ -266,7 +295,7 @@
             <button
               type="button"
               onclick="exportCSV()"
-              class="px-4 py-2 min-h-[40px] bg-navy-800 hover:bg-navy-900 text-white
+              class="px-4 py-2 min-h-[40px] bg-white hover:bg-slate-50 text-navy-900 border border-slate-300
                 rounded-xl text-sm font-medium whitespace-nowrap"
             >
               ส่งออก CSV
@@ -309,13 +338,13 @@
         </div>
 
         <!-- Group 1: Standalone Projects (Active / Pending) -->
-        <div id="dash-no-act-wrap" class="no-print bg-white rounded-xl border border-slate-200 overflow-hidden"></div>
+        <div id="dash-no-act-wrap" class="card-edge no-print bg-white rounded-xl border border-slate-200 overflow-hidden"></div>
 
         <!-- Group 2: Multi-Activity Projects (Active / Pending Sub-Activities) -->
-        <div id="dash-has-act-wrap" class="no-print bg-white rounded-xl border border-slate-200 overflow-hidden"></div>
+        <div id="dash-has-act-wrap" class="card-edge no-print bg-white rounded-xl border border-slate-200 overflow-hidden"></div>
 
         <!-- Group 3: Completed Projects & Sub-Activities (100%) -->
-        <div id="dash-completed-wrap" class="no-print bg-white rounded-xl border border-emerald-200 overflow-hidden"></div>
+        <div id="dash-completed-wrap" style="--c:#10b981" class="card-edge no-print bg-white rounded-xl border border-emerald-200 overflow-hidden"></div>
 
         <!-- Analytics Charts -->
         <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
@@ -507,7 +536,7 @@
               <button
                 type="button"
                 onclick="addCatalogActivity()"
-                class="px-4 py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-sm font-semibold whitespace-nowrap"
+                class="px-4 py-2.5 bg-navy-800 hover:bg-navy-900 text-white rounded-xl text-sm font-semibold whitespace-nowrap"
               >
                 เพิ่มกิจกรรม
               </button>
@@ -664,7 +693,7 @@
         </button>
         <button
           type="submit"
-          class="px-5 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-sm font-semibold"
+          class="px-5 py-2 bg-navy-800 hover:bg-navy-900 text-white rounded-xl text-sm font-semibold"
         >
           เข้าสู่ระบบ
         </button>
@@ -982,7 +1011,7 @@
         const act = currentTab === t.id;
         return `<button type="button" onclick="switchTab('${t.id}')" title="${esc(t.label)}"
           class="sb-btn w-full flex items-center gap-3 px-3.5 py-2.5 min-h-[44px] rounded-xl text-sm font-medium
-          ${act ? 'bg-teal-600 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white'}">
+          ${t.id === 'form' ? 'btn-main my-2' : act ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white'}">
           <i data-lucide="${t.icon}" class="w-5 h-5 shrink-0"></i>
           <span class="sb-hide truncate whitespace-nowrap">${esc(t.label)}</span>
         </button>`;
@@ -992,7 +1021,7 @@
         const act = currentTab === t.id;
         return `<button type="button" onclick="switchTab('${t.id}')"
           class="flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-medium
-          ${act ? 'text-teal-700 bg-teal-50 font-semibold' : 'text-slate-500'}">
+          ${t.id === 'form' ? 'btn-main mb-1' : act ? 'text-navy-900 bg-slate-100 font-semibold' : 'text-slate-500'}">
           <i data-lucide="${t.icon}" class="w-4 h-4 mb-0.5"></i>
           <span class="truncate">${esc(t.short)}</span>
         </button>`;
@@ -1123,6 +1152,7 @@
           sub: `ไม่มีกิจกรรม ${noActProjects.length} · มีกิจกรรม ${hasActProjects.length} (${totalSubActs} กิจกรรม)`,
           action: "openTrackingScope('catalog')",
           hint: 'คลิกดูรายการทั้งหมด →',
+          cls: 'kpi-total',
         },
         {
           t: 'ความคืบหน้าภาพรวมสถาบันการพัฒนาชุมชน',
@@ -1131,6 +1161,7 @@
           sub: `อีก ${overallRem}% จะดำเนินการเสร็จสิ้นทั้งหมด`,
           action: 'resetDashToAll()',
           hint: 'คลิกดูโครงการที่กำลังดำเนินการ →',
+          cls: 'kpi-main',
         },
         {
           t: 'เสร็จสิ้นสมบูรณ์ (100% · เหลือ 0%)',
@@ -1139,6 +1170,7 @@
           sub: `โครงการเดี่ยว ${sComp} · กิจกรรมย่อย ${mSubComp} (จบครบ ${sComp + mComp} โครงการ)`,
           action: 'jumpToCompleted()',
           hint: 'คลิกดูรายการเสร็จสิ้นสมบูรณ์ →',
+          cls: 'kpi-done',
         },
         {
           t: 'รอดำเนินการ / ล่าช้ากว่าแผน',
@@ -1147,12 +1179,12 @@
           sub: `รอดำเนินการ ${pendingCnt} · ล่าช้ากว่าแผน ${delayedCnt}`,
           action: `openTrackingPending(${delayedCnt > 0})`,
           hint: 'คลิกตรวจสอบรายการคงค้าง →',
+          cls: 'kpi-alert',
         },
       ];
-      document.getElementById('dash-kpis').innerHTML = kpiDefs.map((k) => `
+      document.getElementById('dash-kpis').innerHTML = [3, 1, 0, 2].map((i) => kpiDefs[i]).map((k) => `
         <button type="button" onclick="${k.action}"
-          class="text-left bg-white hover:bg-slate-50/70 hover:border-teal-400 rounded-xl p-5
-            border border-slate-200 transition-colors cursor-pointer">
+          class="kpi ${k.cls} text-left rounded-xl p-5 transition cursor-pointer">
           <p class="text-xs font-medium text-slate-500">${esc(k.t)}</p>
           <p class="text-2xl sm:text-3xl font-bold mt-1.5 tabular-nums ${k.c}">${esc(k.v)}</p>
           <p class="text-xs text-slate-500 mt-1.5 tabular-nums">${esc(k.sub)}</p>
@@ -1170,7 +1202,8 @@
         const extra = ph.id === 'p4' ? ` (ปิดครบ ${sComp + mComp} โครงการ)` : '';
         return `
           <button type="button" onclick="setPhaseFilter('${active ? 'all' : ph.id}')"
-            class="text-left p-3.5 rounded-xl border transition-colors cursor-pointer
+            style="--c:${{p1:'#94a3b8',p2:'#f59e0b',p3:'#0ea5e9',p4:'#10b981'}[ph.id]}"
+            class="card-edge text-left p-3.5 rounded-xl border transition-colors cursor-pointer
             ${active ? 'bg-teal-50 border-teal-500' : 'bg-slate-50 border-slate-200 hover:bg-white'}">
             <div class="flex items-center justify-between gap-2">
               <span class="text-xs font-bold ${ph.color}">${esc(ph.label)}</span>
@@ -1254,7 +1287,7 @@
               class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-medium mr-1.5">
               ดูข้อมูล</button>
              <button type="button" onclick="event.stopPropagation();reportDashUnit(${uIdx})"
-              class="px-2.5 py-1 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-medium">
+              class="px-2.5 py-1 bg-navy-800 hover:bg-navy-900 text-white rounded-lg text-xs font-medium">
               รายงานผล</button>`;
         return `
           <tr onclick="openDashUnit(${uIdx})" class="hover:bg-teal-50/40 cursor-pointer transition-colors">
@@ -1362,7 +1395,7 @@
                   class="px-2 py-1 bg-teal-50 hover:bg-teal-100 text-teal-800 rounded-md font-semibold mr-1.5">
                   ดูข้อมูล</button>
                 <button type="button" onclick="event.stopPropagation();reportDashUnit(${uIdx})"
-                  class="px-2 py-1 ${a.record ? 'bg-slate-100 text-navy-900' : 'bg-teal-600 text-white'} rounded-md font-medium">
+                  class="px-2 py-1 ${a.record ? 'bg-slate-100 text-navy-900' : 'bg-navy-800 text-white'} rounded-md font-medium">
                   ${a.record ? 'อัปเดต' : 'รายงานผล'}</button>
               </td>
             </tr>`;
@@ -1958,7 +1991,7 @@
             ${isModal ? `<button type="button" onclick="closeEl('form-modal')"
               class="px-4 py-2 border border-slate-300 rounded-xl text-sm">ยกเลิก</button>` : ''}
             <button id="${prefix}-btn" type="submit"
-              class="px-5 py-2.5 min-h-[42px] bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-sm font-semibold">
+              class="px-5 py-2.5 min-h-[42px] bg-navy-800 hover:bg-navy-900 text-white rounded-xl text-sm font-semibold">
               บันทึกข้อมูลรายงานผล
             </button>
           </div>
@@ -2243,7 +2276,7 @@
           : `<button type="button" onclick="event.stopPropagation();openTrackRow(${idx})"
               class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs mr-1">ดู</button>` +
             `<button type="button" onclick="event.stopPropagation();reportTrackRow(${idx})"
-              class="px-2.5 py-1 bg-teal-600 text-white rounded-lg text-xs">รายงานผล</button>`;
+              class="px-2.5 py-1 bg-navy-800 text-white rounded-lg text-xs">รายงานผล</button>`;
         return `
           <tr onclick="openTrackRow(${idx})" class="hover:bg-slate-50 cursor-pointer">
             <td class="py-3 px-4">
@@ -2324,7 +2357,7 @@
         <div class="bg-slate-50 px-5 py-3 border-t border-slate-200 flex justify-end gap-2">
           <button type="button" onclick="closeEl('detail-modal')" class="px-4 py-1.5 border bg-white rounded-xl text-xs">ปิด</button>
           <button type="button" onclick="closeEl('detail-modal');reportDashUnit(${idx})"
-            class="px-4 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-semibold">
+            class="px-4 py-1.5 bg-navy-800 hover:bg-navy-900 text-white rounded-xl text-xs font-semibold">
             กรอกรายงานผลรายการนี้
           </button>
         </div>`;
