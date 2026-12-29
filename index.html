@@ -148,6 +148,18 @@
         print-color-adjust: exact;
       }
     }
+    /* Skeleton loading ระหว่างรอข้อมูลครั้งแรก */
+    .sk { display: block; border-radius: 8px; background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 40%, #e2e8f0 60%);
+      background-size: 300% 100%; animation: sk-shimmer 1.4s linear infinite; }
+    @keyframes sk-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+    @media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
+    .sk-box { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px; }
+    .sk-col { display: flex; flex-direction: column; gap: 12px; }
+    .sk-stack { display: flex; flex-direction: column; gap: 24px; }
+    .sk-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+    .sk-wrap { display: none; }
+    .view-section.is-loading > .sk-wrap { display: flex; }
+    .view-section.is-loading > :not(.sk-wrap) { display: none !important; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col lg:flex-row antialiased">
@@ -250,7 +262,13 @@
 
     <main class="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 lg:pb-10">
       <!-- VIEW 1: UNIFIED NON-OVERLAPPING DASHBOARD -->
-      <section id="view-dashboard" class="view-section active space-y-6">
+      <section id="view-dashboard" class="view-section active space-y-6 is-loading">
+        <div class="sk-wrap sk-stack"><span class="sr-only" role="status">กำลังโหลดข้อมูล</span>
+          <div class="sk" style="height:96px;border-radius:16px"></div>
+          <div class="sk-grid" aria-hidden="true"><div class="sk-box sk-col"><span class="sk" style="height:14px;width:55%"></span><span class="sk" style="height:32px;width:70%"></span><span class="sk" style="height:10px;width:40%"></span></div><div class="sk-box sk-col"><span class="sk" style="height:14px;width:55%"></span><span class="sk" style="height:32px;width:70%"></span><span class="sk" style="height:10px;width:40%"></span></div><div class="sk-box sk-col"><span class="sk" style="height:14px;width:55%"></span><span class="sk" style="height:32px;width:70%"></span><span class="sk" style="height:10px;width:40%"></span></div><div class="sk-box sk-col"><span class="sk" style="height:14px;width:55%"></span><span class="sk" style="height:32px;width:70%"></span><span class="sk" style="height:10px;width:40%"></span></div></div>
+          <div class="sk-grid" aria-hidden="true"><div class="sk-box sk-col"><span class="sk" style="height:16px;width:45%"></span><span class="sk" style="height:220px"></span></div><div class="sk-box sk-col"><span class="sk" style="height:16px;width:45%"></span><span class="sk" style="height:220px"></span></div></div>
+          <div class="sk-box sk-col"><span class="sk" style="height:18px;width:35%"></span><span class="sk" style="height:36px;width:100%"></span><span class="sk" style="height:36px;width:96%"></span><span class="sk" style="height:36px;width:100%"></span><span class="sk" style="height:36px;width:92%"></span><span class="sk" style="height:36px;width:98%"></span><span class="sk" style="height:36px;width:94%"></span></div>
+        </div>
         <div class="hidden print-only border-b-2 border-navy-900 pb-2 mb-3">
           <div class="flex justify-between items-center gap-4">
             <div class="flex items-center gap-3">
@@ -407,7 +425,11 @@
       </section>
 
       <!-- VIEW 2: TRACKING -->
-      <section id="view-tracking" class="view-section space-y-4">
+      <section id="view-tracking" class="view-section space-y-4 is-loading">
+        <div class="sk-wrap sk-stack"><span class="sr-only" role="status">กำลังโหลดข้อมูล</span>
+          <div class="sk" style="height:64px;border-radius:12px"></div>
+          <div class="sk-box sk-col"><span class="sk" style="height:18px;width:35%"></span><span class="sk" style="height:36px;width:100%"></span><span class="sk" style="height:36px;width:96%"></span><span class="sk" style="height:36px;width:100%"></span><span class="sk" style="height:36px;width:92%"></span><span class="sk" style="height:36px;width:98%"></span><span class="sk" style="height:36px;width:94%"></span></div>
+        </div>
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 class="text-lg sm:text-xl font-bold text-navy-900">
@@ -1339,7 +1361,16 @@
           </div>
           <button type="button" onclick="loadBpm()" class="text-xs font-semibold text-teal-700 hover:underline">โหลดงบใหม่</button>
         </div>`;
-      if (!bpmData) { mount.innerHTML = head('กำลังโหลดข้อมูลจาก BPM...'); return; }
+      if (!bpmData) {
+        const box = '<div class="sk-box sk-col"><span class="sk" style="height:12px;width:50%"></span><span class="sk" style="height:26px;width:75%"></span><span class="sk" style="height:10px;width:40%"></span></div>';
+        mount.innerHTML = head('กำลังโหลดข้อมูลจาก BPM...') + `
+          <div class="p-4 sk-col" aria-hidden="true">
+            <div class="sk-grid">${box.repeat(4)}</div>
+            <div class="sk-grid">${box.repeat(4)}</div>
+            ${'<span class="sk" style="height:32px"></span>'.repeat(4)}
+          </div>`;
+        return;
+      }
       if (!bpmData.ok) { mount.innerHTML = head(esc(bpmData.error || 'ไม่มีข้อมูล')); return; }
 
       const items = [...bpmData.items].sort((x, y) => x.group.localeCompare(y.group) || x.code.localeCompare(y.code));
@@ -2816,6 +2847,10 @@
       renderSettings();
     }
 
+    function hideSkeleton() {
+      document.querySelectorAll('.view-section.is-loading').forEach((el) => el.classList.remove('is-loading'));
+    }
+
     async function loadAllData(notifyUser) {
       try {
         const [catRes, prjRes] = await Promise.all([
@@ -2834,9 +2869,11 @@
             }))
           : DEFAULT_CATALOG.map((c, i) => ({ ...c, sortOrder: i }));
         projects = (prjRes.data || []).map(mapRow);
+        hideSkeleton(); // เปิดเนื้อหาก่อนวาด กราฟจึงวัดขนาดได้ถูกต้อง
         renderAll();
         if (notifyUser) toast('โหลดข้อมูลล่าสุดเรียบร้อย');
       } catch (err) {
+        hideSkeleton();
         toast(`โหลดข้อมูลไม่สำเร็จ: ${err.message || err}`, 'error');
       }
     }
@@ -3230,6 +3267,7 @@
 
       renderSharedForm('inline', 'inline-form-mount', false);
       renderSharedForm('modal', 'modal-form-mount', true);
+      renderNavigation(); // ให้เมนูกดได้ตั้งแต่ระหว่างที่โครงร่างกำลังโหลด
 
       try {
         const { data: { session } } = await sb.auth.getSession();
