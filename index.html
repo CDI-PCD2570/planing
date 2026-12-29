@@ -1290,6 +1290,45 @@
       return act || longest(allProjects.map((p) => ({ k: bpmKey(p.project), pct: p.donePct, level: 'โครงการ' })));
     }
 
+    // แผนและผลดึงจาก BPM ทั้งหมด ปีงบประมาณอ่านจากรหัสโครงการ
+    function quarterCards(t, checkedAt, fiscalYear) {
+      const plans = t.q;
+      if (!plans) return '';
+      const months = ['ต.ค.–ธ.ค.', 'ม.ค.–มี.ค.', 'เม.ย.–มิ.ย.', 'ก.ค.–ก.ย.'];
+      const starts = [`${fiscalYear - 1}-10-01`, `${fiscalYear}-01-01`, `${fiscalYear}-04-01`, `${fiscalYear}-07-01`];
+      const day = new Date(checkedAt).toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });
+      const current = starts.filter((d) => day >= d).length - 1;
+      const cards = plans.map((plan, i) => {
+        let body = '<p class="text-xs text-slate-400 mt-2">ยังไม่ถึงไตรมาส</p>';
+        if (i < current) body = '<p class="text-xs text-slate-500 mt-2">BPM ไม่ได้แยกผลรายไตรมาส</p>';
+        if (i === current) {
+          const cumPlan = plans.slice(0, i + 1).reduce((a, b) => a + b, 0);
+          const line = (label, v) => `
+            <div class="flex justify-between gap-2"><span>${label}</span><span class="font-semibold text-navy-900">${baht(v)} (${pctOf(v, cumPlan)}%)</span></div>`;
+          body = `
+          <div class="mt-2 text-xs text-slate-600 tabular-nums space-y-0.5">
+            <p class="text-slate-500">${i ? `ผลสะสมถึงไตรมาสนี้ เทียบแผนสะสม ${baht(cumPlan)}` : 'ผลการใช้จ่าย เทียบแผน'}</p>
+            ${line('เบิกจ่าย BPM', t.bpm)}
+            ${line('เบิกจ่าย GFMIS', t.gfmis)}
+            ${line('สั่งซื้อ/จ้าง (PO)', t.po)}
+          </div>
+          <div class="h-1.5 rounded-full bg-slate-200 mt-2 overflow-hidden"><div class="h-full bg-teal-600" style="width:${Math.min(100, Number(pctOf(t.bpm, cumPlan)) || 0)}%"></div></div>`;
+        }
+        return `
+        <div style="--c:${i === current ? '#0d9488' : '#94a3b8'}" class="card-edge p-3.5 rounded-xl bg-white border border-slate-200">
+          <p class="text-xs font-semibold text-navy-900">ไตรมาสที่ ${i + 1} <span class="font-normal text-slate-400">${months[i]} ${String(fiscalYear + 543 - (i ? 0 : 1)).slice(-2)}</span></p>
+          <p class="text-[11px] text-slate-500 mt-1">แผนการใช้จ่าย (บาท)</p>
+          <p class="text-lg font-bold text-navy-900 tabular-nums">${baht(plan)}</p>${body}
+        </div>`;
+      }).join('');
+      return `
+        <div class="px-4 pt-4">
+          <h4 class="text-sm font-bold text-navy-900 mb-2">ผลการใช้จ่ายงบประมาณ รายไตรมาส</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">${cards}</div>
+          <p class="text-[11px] text-slate-500 mt-2">แผนและผลการใช้จ่ายดึงจาก BPM · ผลเป็นยอดสะสมตั้งแต่ต้นปีงบประมาณ</p>
+        </div>`;
+    }
+
     function renderBpm() {
       const mount = document.getElementById('dash-bpm');
       const head = (extra) => `
@@ -1303,9 +1342,9 @@
       if (!bpmData) { mount.innerHTML = head('กำลังโหลดข้อมูลจาก BPM...'); return; }
       if (!bpmData.ok) { mount.innerHTML = head(esc(bpmData.error || 'ไม่มีข้อมูล')); return; }
 
-      const items = bpmData.items;
+      const items = [...bpmData.items].sort((x, y) => x.group.localeCompare(y.group) || x.code.localeCompare(y.code));
       const sum = (k) => items.reduce((s, x) => s + x[k], 0);
-      const t = bpmData.total || { budget: sum('budget'), bpm: sum('bpm'), gfmis: sum('gfmis'), remaining: sum('remaining') };
+      const t = bpmData.total || { budget: sum('budget'), bpm: sum('bpm'), gfmis: sum('gfmis'), remaining: sum('remaining'), po: sum('po') };
       const tile = (label, value, note) => `
         <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
           <p class="text-xs text-slate-500">${label}</p>
@@ -1326,7 +1365,7 @@
             <td class="${money}">${baht(g('budget'))}</td>
             <td class="${money}">${baht(g('bpm'))}<div>${pctOf(g('bpm'), g('budget'))}%</div></td>
             <td class="${money}">${baht(g('gfmis'))}<div>${pctOf(g('gfmis'), g('budget'))}%</div></td>
-            <td class="${money}">${baht(g('loan'))}</td>
+            <td class="${money}">${baht(g('po'))}</td>
             <td class="${money}">${baht(g('remaining'))}</td>
             <td></td>
           </tr>`;
@@ -1340,7 +1379,7 @@
             <td class="${money}">${baht(x.budget)}</td>
             <td class="${money}">${baht(x.bpm)}<div class="text-teal-700">${pctOf(x.bpm, x.budget)}%</div></td>
             <td class="${money}">${baht(x.gfmis)}<div class="text-teal-700">${pctOf(x.gfmis, x.budget)}%</div></td>
-            <td class="${money}">${baht(x.loan)}</td>
+            <td class="${money}">${baht(x.po)}</td>
             <td class="${money}">${baht(x.remaining)}</td>
             <td class="py-2.5 px-4 text-right whitespace-nowrap">${m
               ? `<span class="font-semibold text-navy-900">${m.pct}%</span><div class="text-[11px] text-slate-400">ระดับ${m.level}</div>`
@@ -1351,6 +1390,7 @@
 
       mount.innerHTML = head(`${items.length} รายการ · ข้อมูล ณ ${esc(new Date(bpmData.checkedAt).toLocaleString('th-TH'))}${
         bpmData.warning ? ` · <span class="text-rose-600">ข้อมูลไม่ครบ (${esc(bpmData.warning)}) ยอดรวมจึงยังไม่สมบูรณ์</span>` : ''}`) + `
+        ${quarterCards(t, bpmData.checkedAt, Number(items[0].code.split('-')[3]))}
         <div class="p-4 grid grid-cols-2 xl:grid-cols-4 gap-3">
           ${tile('งบประมาณที่ได้รับ', baht(t.budget), 'บาท')}
           ${tile('เบิกจ่าย (BPM)', baht(t.bpm), `${pctOf(t.bpm, t.budget)}% ของงบ`)}
@@ -1365,7 +1405,7 @@
                 <th class="${th}">งบที่ได้รับ</th>
                 <th class="${th}">เบิกจ่าย BPM</th>
                 <th class="${th}">เบิกจ่าย GFMIS</th>
-                <th class="${th}">เงินยืม</th>
+                <th class="${th}">ใบสั่งซื้อ/จ้าง (PO)</th>
                 <th class="${th}">คงเหลือ</th>
                 <th class="${th}">ความคืบหน้างาน</th>
               </tr>
