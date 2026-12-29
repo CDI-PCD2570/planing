@@ -115,39 +115,6 @@
       50% { box-shadow: 0 4px 0 #0b4a45, 0 0 24px 8px rgba(20, 184, 166, .85); }
     }
     @media (prefers-reduced-motion: reduce) { .btn-main { animation: none; } }
-    @media print {
-      @page { size: A4 landscape; margin: 8mm; }
-      body { background: #fff !important; }
-      .no-print { display: none !important; }
-      .print-only { display: block !important; }
-      .view-section { display: none !important; }
-      #view-dashboard { display: block !important; }
-      .print-table {
-        width: 100%;
-        border-collapse: collapse;
-        table-layout: fixed;
-        font-size: 7.8pt;
-        line-height: 1.32;
-      }
-      .print-table thead { display: table-header-group; }
-      .print-table tr { break-inside: avoid; page-break-inside: avoid; }
-      #print-table-wrap h3 { break-after: avoid; page-break-after: avoid; }
-      .print-table th, .print-table td {
-        border: 1px solid #cbd5e1;
-        padding: 3.5px 5px;
-        vertical-align: top;
-        word-break: break-word;
-        overflow-wrap: anywhere;
-      }
-      .print-table thead th {
-        background: #f1f5f9 !important;
-        color: #0f172a !important;
-        font-weight: 700;
-        border-bottom: 1.5px solid #0f294a;
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-      }
-    }
     /* Skeleton loading ระหว่างรอข้อมูลครั้งแรก */
     .sk { display: block; border-radius: 8px; background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 40%, #e2e8f0 60%);
       background-size: 300% 100%; animation: sk-shimmer 1.4s linear infinite; }
@@ -161,6 +128,7 @@
     .view-section.is-loading > .sk-wrap { display: flex; }
     .view-section.is-loading > :not(.sk-wrap) { display: none !important; }
   </style>
+  <link rel="stylesheet" href="print.css">
 </head>
 <body class="min-h-screen flex flex-col lg:flex-row antialiased">
   <!-- Desktop Sidebar -->
@@ -358,7 +326,7 @@
         </div>
 
         <!-- งบประมาณจาก BPM -->
-        <div id="dash-bpm" class="card-edge no-print bg-white rounded-xl border border-slate-200 overflow-hidden"></div>
+        <div id="dash-bpm" class="card-edge bg-white rounded-xl border border-slate-200 overflow-hidden"></div>
 
         <!-- Group 1: Standalone Projects (Active / Pending) -->
         <div id="dash-no-act-wrap" class="card-edge no-print bg-white rounded-xl border border-slate-200 overflow-hidden"></div>
@@ -2120,7 +2088,6 @@
       expandedProjects = new Set(open ? catalog.filter(hasSubActs).map((c) => c.project) : []);
       renderDashboard();
     }
-    function printDashboard() { setTimeout(() => window.print(), 100); }
 
     // Shared form renderer (eliminates inline/modal duplication)
     function renderSharedForm(prefix, mountId, isModal) {
@@ -2604,6 +2571,8 @@
           <div class="flex gap-2">
             <button type="button" onclick="closeEl('detail-modal')"
               class="px-4 py-1.5 border bg-white rounded-xl text-xs">ปิด</button>
+            <button type="button" onclick="printDetail()"
+              class="px-4 py-1.5 border bg-white rounded-xl text-xs">พิมพ์รายละเอียด</button>
             ${isStaff ? `<button type="button" onclick="closeEl('detail-modal');openEditModal('${esc(r.id)}')"
               class="px-4 py-1.5 bg-navy-900 text-white rounded-xl text-xs">แก้ไข</button>` : ''}
           </div>
@@ -3287,5 +3256,6 @@
         .subscribe();
     });
   </script>
+  <script src="print.js"></script>
 </body>
 </html>

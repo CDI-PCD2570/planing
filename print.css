@@ -1,0 +1,103 @@
+/* รูปแบบการพิมพ์ทั้งหมดของ CDI PCD (A4 แนวตั้ง) */
+@media print {
+  @page { size: A4 portrait; margin: 12mm; }
+
+  *, *::before, *::after {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    animation: none !important;
+    transition: none !important;
+    box-shadow: none !important;
+  }
+
+  html, body, main, .view-section {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  body { display: block !important; background: #fff !important; }
+  main { display: block !important; max-width: none !important; margin: 0 !important; padding: 0 !important; }
+
+  .no-print, #toast-wrap { display: none !important; }
+  .print-only { display: block !important; }
+  .view-section { display: none !important; }
+  #view-dashboard { display: block !important; padding: 0 1px !important; }
+
+  /* ปลดล็อกความสูงและแถบเลื่อนของคอนเทนเนอร์ ตาราง และกราฟ */
+  #view-dashboard [class*="max-h-"], #view-dashboard [class*="overflow-"], #view-dashboard [class*="h-["] {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  #view-dashboard canvas {
+    display: block;
+    width: 100% !important;
+    height: auto !important;
+    margin: 0 auto;
+  }
+  #phaseChart { max-width: 125mm !important; }
+
+  /* การแบ่งหน้า */
+  h1, h2, h3, h4 { break-after: avoid; page-break-after: avoid; }
+  tr, .kpi, #view-dashboard .grid > div, .card-edge .grid > div {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  thead { display: table-header-group; }
+
+  /* กราฟเรียงลงมาทีละใบ เพื่อให้อ่านได้บนกระดาษแนวตั้ง */
+  #view-dashboard .grid.xl\:grid-cols-3 { display: block !important; }
+  #view-dashboard .grid.xl\:grid-cols-3 > div { margin-bottom: 4mm; }
+
+  /* ตารางรายละเอียดโครงการ/กิจกรรม */
+  .print-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 8pt;
+    line-height: 1.35;
+  }
+  .print-table th, .print-table td {
+    border: 1px solid #cbd5e1;
+    padding: 3px 4px;
+    vertical-align: top;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+  }
+  .print-table thead th {
+    background: #f1f5f9 !important;
+    color: #0f172a !important;
+    font-weight: 700;
+    border-bottom: 1.5px solid #0f294a;
+  }
+
+  /* ตารางงบประมาณจาก BPM */
+  #dash-bpm { display: block !important; overflow: visible !important; margin-top: 4mm; }
+  #dash-bpm button { display: none !important; }
+  #dash-bpm table { width: 100%; border-collapse: collapse; font-size: 7.5pt; }
+  #dash-bpm th, #dash-bpm td {
+    position: static !important;
+    min-width: 0 !important;
+    white-space: normal !important;
+    padding: 3px 4px !important;
+    border-bottom: 1px solid #e2e8f0;
+  }
+
+  /* พิมพ์เฉพาะรายละเอียดรายการ (เมื่อเปิดหน้าต่างรายละเอียดอยู่) */
+  body.print-detail > * { display: none !important; }
+  body.print-detail > #detail-modal {
+    display: block !important;
+    position: static !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+  body.print-detail #detail-modal-card,
+  body.print-detail #detail-modal-card * {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  body.print-detail #detail-modal-card { display: block !important; max-width: none !important; }
+  body.print-detail #detail-modal-card button { display: none !important; }
+  body.print-detail #detail-modal-card .divide-y > div { break-inside: avoid; page-break-inside: avoid; }
+}
