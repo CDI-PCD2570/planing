@@ -1320,34 +1320,31 @@
       const starts = [`${fiscalYear - 1}-10-01`, `${fiscalYear}-01-01`, `${fiscalYear}-04-01`, `${fiscalYear}-07-01`];
       const day = new Date(checkedAt).toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });
       const current = starts.filter((d) => day >= d).length - 1;
+      const used = t.bpm + t.po; // ยอด BPM รวม PO สะสมทุกงวดตั้งแต่ต้นปีงบประมาณ
       const cards = plans.map((plan, i) => {
-        let body = '<p class="text-xs text-slate-400 mt-2">ยังไม่ถึงไตรมาส</p>';
-        if (i < current) body = '<p class="text-xs text-slate-500 mt-2">BPM ไม่ได้แยกผลรายไตรมาส</p>';
-        if (i === current) {
-          const cumPlan = plans.slice(0, i + 1).reduce((a, b) => a + b, 0);
-          const line = (label, v) => `
-            <div class="flex justify-between gap-2"><span>${label}</span><span class="font-semibold text-navy-900">${baht(v)} (${pctOf(v, cumPlan)}%)</span></div>`;
-          body = `
-          <div class="mt-2 text-xs text-slate-600 tabular-nums space-y-0.5">
-            <p class="text-slate-500">${i ? `ผลสะสมถึงไตรมาสนี้ เทียบแผนสะสม ${baht(cumPlan)}` : 'ผลการใช้จ่าย เทียบแผน'}</p>
-            ${line('เบิกจ่าย BPM', t.bpm)}
-            ${line('เบิกจ่าย GFMIS', t.gfmis)}
-            ${line('สั่งซื้อ/จ้าง (PO)', t.po)}
-          </div>
-          <div class="h-1.5 rounded-full bg-slate-200 mt-2 overflow-hidden"><div class="h-full bg-teal-600" style="width:${Math.min(100, Number(pctOf(t.bpm, cumPlan)) || 0)}%"></div></div>`;
-        }
+        const cumPlan = plans.slice(0, i + 1).reduce((a, b) => a + b, 0);
+        const bar = Math.min(100, plan ? (used / plan) * 100 : 0);
+        const line = (label, v) => `
+            <div class="flex justify-between gap-2"><span>${label}</span><span class="font-semibold text-navy-900">${baht(v)}</span></div>`;
+        const detail = i === current
+          ? `<div class="mt-2 text-xs text-slate-600 tabular-nums space-y-0.5">${line('เบิกจ่าย BPM', t.bpm)}${line('สั่งซื้อ/จ้าง (PO)', t.po)}${line('เบิกจ่าย GFMIS', t.gfmis)}</div>`
+          : `<p class="text-xs text-slate-400 mt-2">${i > current ? 'ยังไม่ถึงไตรมาส' : 'BPM ไม่ได้แยกผลรายไตรมาส'}</p>`;
         return `
         <div style="--c:${i === current ? '#0d9488' : '#94a3b8'}" class="card-edge p-3.5 rounded-xl bg-white border border-slate-200">
           <p class="text-xs font-semibold text-navy-900">ไตรมาสที่ ${i + 1} <span class="font-normal text-slate-400">${months[i]} ${String(fiscalYear + 543 - (i ? 0 : 1)).slice(-2)}</span></p>
           <p class="text-[11px] text-slate-500 mt-1">แผนการใช้จ่าย (บาท)</p>
-          <p class="text-lg font-bold text-navy-900 tabular-nums">${baht(plan)}</p>${body}
+          <p class="text-lg font-bold text-navy-900 tabular-nums">${baht(plan)}</p>
+          <p class="text-[11px] text-slate-500 mt-2">BPM รวม PO เทียบแผนไตรมาส ${i + 1}</p>
+          <p class="text-2xl font-bold tabular-nums ${plan ? 'text-teal-700' : 'text-slate-400'}">${plan ? `${pctOf(used, plan)}%` : 'ไม่มีแผน'}</p>
+          <div class="h-1.5 rounded-full bg-slate-200 mt-1 overflow-hidden"><div class="h-full bg-teal-600" style="width:${bar}%"></div></div>
+          ${i && plan ? `<p class="text-[11px] text-slate-500 mt-1 tabular-nums">เทียบแผนสะสม ${baht(cumPlan)} = ${pctOf(used, cumPlan)}%</p>` : ''}${detail}
         </div>`;
       }).join('');
       return `
         <div class="px-4 pt-4">
           <h4 class="text-sm font-bold text-navy-900 mb-2">ผลการใช้จ่ายงบประมาณ รายไตรมาส</h4>
           <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">${cards}</div>
-          <p class="text-[11px] text-slate-500 mt-2">แผนและผลการใช้จ่ายดึงจาก BPM · ผลเป็นยอดสะสมตั้งแต่ต้นปีงบประมาณ</p>
+          <p class="text-[11px] text-slate-500 mt-2">แผนและผลการใช้จ่ายดึงจาก BPM · ยอด BPM รวม PO ${baht(used)} บาท เป็นยอดสะสมตั้งแต่ต้นปีงบประมาณ</p>
         </div>`;
     }
 
@@ -1424,7 +1421,7 @@
         ${quarterCards(t, bpmData.checkedAt, Number(items[0].code.split('-')[3]))}
         <div class="p-4 grid grid-cols-2 xl:grid-cols-4 gap-3">
           ${tile('งบประมาณที่ได้รับ', baht(t.budget), 'บาท')}
-          ${tile('เบิกจ่าย (BPM)', baht(t.bpm), `${pctOf(t.bpm, t.budget)}% ของงบ`)}
+          ${tile('เบิกจ่าย (BPM)', baht(t.bpm), `${pctOf(t.bpm, t.budget)}% ของงบ · รวม PO ${pctOf(t.bpm + t.po, t.budget)}%`)}
           ${tile('เบิกจ่าย (GFMIS)', baht(t.gfmis), `${pctOf(t.gfmis, t.budget)}% ของงบ`)}
           ${tile('คงเหลือ', baht(t.remaining), `${pctOf(t.remaining, t.budget)}% ของงบ`)}
         </div>
