@@ -1,6 +1,6 @@
 /* รูปแบบการพิมพ์ทั้งหมดของ CDI PCD (A4 แนวตั้ง) */
 @media print {
-  @page { size: A4 portrait; margin: 12mm; }
+  @page { size: A4 portrait and landscape; margin: 12mm; }
 
   *, *::before, *::after {
     -webkit-print-color-adjust: exact !important;
