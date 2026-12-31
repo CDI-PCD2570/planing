@@ -9,7 +9,7 @@ css
 }
 .main-area {
   flex: 1;
-  overflow-y: auto; /* เลื่อนดูข้อมูลเฉพาะโซนนี้ */
+  overflow-y: auto; /* งบประมาณแผนยุทธศาสตร์ */
 }
 .tab-menu {
   position: sticky;
