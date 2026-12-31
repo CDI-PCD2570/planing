@@ -230,12 +230,12 @@
 
     <main class="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 lg:pb-10">
       <!-- VIEW 1: UNIFIED NON-OVERLAPPING DASHBOARD -->
-      <section id="view-home" class="view-section active space-y-5 max-w-5xl mx-auto">
+      <section id="view-home" class="view-section active space-y-5 max-w-6xl mx-auto">
         <div>
           <h2 class="text-lg sm:text-xl font-bold text-navy-900">หน้าแรก</h2>
           <p class="text-xs sm:text-sm text-slate-500">กรุณาเลือกรายการที่ต้องการ</p>
         </div>
-        <div id="home-cards" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+        <div id="home-cards" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"></div>
       </section>
 
       <section id="view-plan" class="view-section space-y-4">
@@ -254,6 +254,17 @@
           </div>
         </div>
         <div id="plan-body" class="space-y-4"></div>
+      </section>
+
+      <section id="view-bpm" class="view-section space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg sm:text-xl font-bold text-navy-900">งบประมาณและการเบิกจ่าย (จาก BPM)</h2>
+            <p class="text-xs sm:text-sm text-slate-500">ข้อมูลจากระบบ BPM เท่านั้น ไม่รวมกับงบประมาณแผนยุทธศาสตร์</p>
+          </div>
+          <button type="button" onclick="printBpm()" class="no-print px-4 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-navy-900">พิมพ์หน้านี้</button>
+        </div>
+        <div id="dash-bpm" class="card-edge bg-white rounded-xl border border-slate-200 overflow-hidden"></div>
       </section>
 
       <section id="view-dashboard" class="view-section space-y-6 is-loading">
@@ -353,8 +364,7 @@
 
         <!-- งบประมาณจาก BPM -->
         <div id="dash-target" class="card-edge bg-white rounded-xl border border-slate-200 overflow-hidden"></div>
-        <div id="dash-bpm" class="card-edge bg-white rounded-xl border border-slate-200 overflow-hidden"></div>
-
+        
         <!-- Group 1: Standalone Projects (Active / Pending) -->
         <div id="dash-no-act-wrap" class="card-edge no-print bg-white rounded-xl border border-slate-200 overflow-hidden"></div>
 
@@ -645,7 +655,7 @@
     id="mobile-nav"
     aria-label="แถบนำทางมือถือ"
     class="no-print lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white
-      border-t border-slate-200 px-1 py-1 grid grid-cols-6 gap-0.5"
+      border-t border-slate-200 px-1 py-1 grid grid-cols-7 gap-0.5"
   ></nav>
 
   <!-- Detail Modal -->
@@ -901,6 +911,7 @@
       { id: 'dashboard', label: 'แดชบอร์ด', short: 'แดชบอร์ด', icon: 'layout-dashboard' },
       { id: 'tracking', label: 'ติดตามความคืบหน้า', short: 'ติดตาม', icon: 'clipboard-list' },
       { id: 'plan', label: 'งบประมาณแผนยุทธศาสตร์', short: 'งบแผน', icon: 'wallet' },
+      { id: 'bpm', label: 'งบประมาณและการเบิกจ่าย (จาก BPM)', short: 'BPM', icon: 'receipt' },
       { id: 'form', label: 'กรอกแบบฟอร์ม', short: 'กรอกฟอร์ม', icon: 'file-plus-2' },
       { id: 'settings', label: 'ตั้งค่า (หลังบ้าน)', short: 'ตั้งค่า', icon: 'settings' },
     ];
@@ -1038,7 +1049,7 @@
           class="sb-btn w-full flex items-center gap-3 px-3.5 py-2.5 min-h-[44px] rounded-xl text-sm font-medium
           ${t.id === 'form' ? 'btn-main my-2' : act ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white'}">
           <i data-lucide="${t.icon}" class="w-5 h-5 shrink-0"></i>
-          <span class="sb-hide truncate whitespace-nowrap">${esc(t.label)}</span>
+          <span class="sb-hide text-left leading-snug">${esc(t.label)}</span>
         </button>`;
       }).join('');
 
@@ -2171,6 +2182,13 @@
                 class="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-sm"></select>
             </div>
           </div>
+          <div class="p-3.5 rounded-xl border border-teal-200 bg-teal-50/40 space-y-2">
+            <p class="text-sm font-semibold text-navy-900">การเบิกจ่ายจากงบประมาณยุทธศาสตร์</p>
+            <div id="${prefix}-budget-info"></div>
+            <label class="block text-xs text-slate-600" for="${prefix}-spend">ยอดเบิกจ่ายครั้งนี้ (บาท) — เว้นว่างถ้าไม่มี</label>
+            <input id="${prefix}-spend" type="number" min="0.01" step="0.01" inputmode="decimal" disabled
+              class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm disabled:bg-slate-100" />
+          </div>
           <div>
             <label class="block text-sm font-semibold text-slate-700 mb-1">รายละเอียด / อุปสรรค</label>
             <textarea id="${prefix}-details" rows="3" maxlength="5000"
@@ -2218,13 +2236,14 @@
       const act = document.getElementById(`${prefix}-act`).value;
       const m = findPair(title, act);
       formMatched[prefix] = m;
+      if (window.updateFormBudget) { document.getElementById(`${prefix}-spend`).value = ''; updateFormBudget(prefix); }
       const banner = document.getElementById(`${prefix}-banner`);
       const btn = document.getElementById(`${prefix}-btn`);
       if (m) {
         banner.className = 'p-3 rounded-xl text-xs border bg-teal-50 border-teal-200 text-navy-900';
         banner.innerHTML = `<strong>พบข้อมูลชุดเดิมในระบบ</strong> ` +
           `(อัปเดตก่อนหน้า: ${esc(fmtDT(m.updatedAt, savedAt(m)))}) — ` +
-          `โหลดข้อมูลล่าสุดแล้ว และจะอัปเดตทับชุดเดิมพร้อมเวลาปัจจุบันทันที`;
+          (isStaff ? `โหลดข้อมูลล่าสุดแล้ว และจะอัปเดตทับชุดเดิมพร้อมเวลาปัจจุบันทันที` : `ท่านกรอกยอดเบิกจ่ายได้ ส่วนความคืบหน้าแก้ได้เฉพาะเจ้าหน้าที่`);
         document.getElementById(`${prefix}-date`).value = todayLocal();
         document.getElementById(`${prefix}-stage`).value = m.progressStage || STAGES[0].label;
         document.getElementById(`${prefix}-status`).value = m.status || 'รอดำเนินการ';
@@ -2305,7 +2324,28 @@
         history: [{ date, status, stage, note, at: now }].concat(prev ? (prev.history || []) : []),
       };
 
+      const spendInput = document.getElementById(`${prefix}-spend`);
+      const spend = Number(spendInput.value) || 0;
+      const button = document.getElementById(`${prefix}-btn`);
+      button.disabled = true; // กันกดซ้ำจนยอดเบิกจ่ายถูกบันทึกสองครั้ง
+      let spendSaved = false;
+
       try {
+        if (spend > 0) {
+          const { error } = await sb.from('disbursements').insert({
+            fiscal_year: 2570, project: title, activity, amount: spend, spent_on: date,
+          });
+          if (error) throw new Error(error.code === '42501' ? 'วันที่รายงานผลต้องอยู่ในปีงบประมาณ 2570 และไม่เกินวันนี้' : error.message);
+          spendSaved = true;
+          spendInput.value = '';
+          if (window.loadExtras) await loadExtras();
+        }
+        // ผู้ไม่ได้เข้าสู่ระบบไม่มีสิทธิ์แก้รายการเดิมในฐานข้อมูล
+        if (isUpd && !isStaff) {
+          if (!spendSaved) throw new Error('รายการนี้มีรายงานแล้ว การแก้ความคืบหน้าต้องเข้าสู่ระบบเจ้าหน้าที่');
+          toast('บันทึกยอดเบิกจ่ายแล้ว (ความคืบหน้าของรายการเดิมแก้ได้เฉพาะเจ้าหน้าที่)');
+          return;
+        }
         if (isUpd) {
           const { data, error } = await sb.from('projects').update(toRow(rec)).eq('id', rec.id).select().maybeSingle();
           if (error) throw error;
@@ -2325,7 +2365,9 @@
         onFormAct('inline');
         if (prefix === 'inline') switchTab('dashboard');
       } catch (err) {
-        toast(err.message || String(err), 'error');
+        toast(spendSaved ? `บันทึกยอดเบิกจ่ายแล้ว แต่บันทึกความคืบหน้าไม่สำเร็จ: ${err.message || err}` : err.message || String(err), 'error');
+      } finally {
+        button.disabled = false;
       }
     }
 
@@ -2631,6 +2673,7 @@
       document.getElementById('modal-details').value = r.details || '';
       document.getElementById('modal-banner').textContent = `กำลังแก้ไขรายการเดิม (${fmtDT(r.updatedAt, savedAt(r))})`;
       document.getElementById('modal-btn').textContent = 'บันทึกการแก้ไข (เวลาปัจจุบัน)';
+      if (window.updateFormBudget) { document.getElementById('modal-spend').value = ''; updateFormBudget('modal'); }
       openEl('form-modal');
     }
 
@@ -3282,7 +3325,7 @@
       } catch {}
 
       loadBpm();
-      loadExtras(); // แผน งบรายกิจกรรม และเป้าเบิกจ่าย
+      if (window.loadExtras) loadExtras(); // แผน งบรายกิจกรรม และเป้าเบิกจ่าย (ถ้าไฟล์ budget.js หาย ส่วนอื่นยังทำงาน)
       await loadAllData(false);
       let rtTimer = null;
       const scheduleReload = () => {

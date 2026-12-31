@@ -1,4 +1,4 @@
-// หน้าแรก, แผนยุทธศาสตร์, เป้าเบิกจ่ายรายไตรมาส และงบรายโครงการ/กิจกรรม
+// หน้าแรก, แผนยุทธศาสตร์, เป้าเบิกจ่ายตามแผน และงบ/การเบิกจ่ายรายกิจกรรม (ข้อมูลชุดนี้แยกจาก BPM)
 const FY = 2570;
 const BPM_LINK = 'https://bpm.cdd.go.th/n_bpm70/s_project_view_0.php?typeProject=1&groupId=806&priority=1';
 const FY_MONTHS = ['ต.ค.', 'พ.ย.', 'ธ.ค.', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.'];
@@ -8,7 +8,7 @@ const VERSIONS = { plan: 'แผนตั้งต้น (ข้อมูล ณ
 
 let planItems = [];
 let actBudgets = [];
-let targets = [];
+let spends = []; // ยอดเบิกจ่ายงบยุทธศาสตร์ที่กรอกจากแบบฟอร์ม
 let extrasState = 'loading'; // loading | ok | error
 let planView = { version: 'plan', quarter: 0, search: '', closed: new Set() };
 let targetQuarter = null;
@@ -25,16 +25,16 @@ const CARD = 'bg-white rounded-xl border border-slate-200';
 
 async function loadExtras() {
   try {
-    const [p, a, t] = await Promise.all([
+    const [p, a, d] = await Promise.all([
       sb.from('plan_items').select('*').eq('fiscal_year', FY).order('sort_order').order('id'),
       sb.from('activity_budgets').select('*').eq('fiscal_year', FY),
-      sb.from('disbursement_targets').select('*').eq('fiscal_year', FY),
+      sb.from('disbursements').select('*').eq('fiscal_year', FY).order('id'),
     ]);
-    const failed = p.error || a.error || t.error;
+    const failed = p.error || a.error || d.error;
     if (failed) throw failed;
     planItems = p.data || [];
     actBudgets = a.data || [];
-    targets = t.data || [];
+    spends = d.data || [];
     extrasState = 'ok';
   } catch (err) {
     extrasState = 'error';
@@ -49,6 +49,8 @@ function renderExtras() {
   renderTarget();
   renderPlan();
   renderBudgetSettings();
+  updateFormBudget('inline');
+  updateFormBudget('modal');
 }
 
 /* ---------- หน้าแรก ---------- */
@@ -66,81 +68,60 @@ function renderHome() {
   el.innerHTML =
     card('button', 'type="button" onclick="switchTab(\'form\')"', 'file-plus-2', '#0f766e', 'กรอกแบบฟอร์ม', 'รายงานผลความคืบหน้าโครงการและกิจกรรม', 'ไปหน้ากรอกแบบฟอร์ม') +
     card('button', 'type="button" onclick="switchTab(\'tracking\')"', 'clipboard-list', '#1e40af', 'ติดตามความคืบหน้า', 'ดูสถานะ ขั้นตอน และงบประมาณของแต่ละรายการ', 'ไปหน้าติดตามความคืบหน้า') +
+    card('button', 'type="button" onclick="switchTab(\'bpm\')"', 'receipt', '#7c3aed', 'งบประมาณและการเบิกจ่าย (จาก BPM)',
+      t ? `งบ ${money(t.budget)} บาท · เบิกจ่ายแล้ว ${percent(t.bpm, t.budget)}%` : 'สรุปงบประมาณและการเบิกจ่ายที่ดึงจาก BPM', 'ดูสรุปในเว็บนี้') +
     card('a', `href="${BPM_LINK}" target="_blank" rel="noopener noreferrer"`, 'landmark', '#0f294a', 'ข้อมูล BPM',
-      t ? `งบ ${money(t.budget)} บาท · เบิกจ่ายแล้ว ${percent(t.bpm, t.budget)}%` : 'ข้อมูลงบประมาณและการเบิกจ่ายจากระบบ BPM', 'เปิดระบบ BPM (หน้าต่างใหม่)');
+      'ระบบ BPM ของกรมการพัฒนาชุมชน (เว็บภายนอก)', 'เปิดระบบ BPM (หน้าต่างใหม่)');
   if (window.lucide) lucide.createIcons();
 }
 
-/* ---------- เป้าเบิกจ่ายรายไตรมาส ---------- */
+/* ---------- เป้าเบิกจ่ายตามแผนยุทธศาสตร์ ---------- */
 function renderTarget() {
   const el = document.getElementById('dash-target');
   if (!el) return;
   const head = (note) => `<div class="px-5 py-3.5 border-b border-slate-100">
-    <h4 class="text-sm sm:text-base font-bold text-navy-900">ความคืบหน้าการเบิกจ่ายตามเป้าหมาย ปีงบประมาณ ${FY}</h4>
+    <h4 class="text-sm sm:text-base font-bold text-navy-900">ความคืบหน้าการเบิกจ่ายตามเป้าหมาย ปีงบประมาณ ${FY} (งบประมาณแผนยุทธศาสตร์)</h4>
     <p class="text-xs text-slate-500">${note}</p></div>`;
-  const data = typeof bpmData !== 'undefined' ? bpmData : null;
-  if (!data) { el.innerHTML = head('กำลังโหลดข้อมูลจาก BPM...') + '<div class="p-4"><span class="sk" style="height:120px"></span></div>'; return; }
-  if (!data.ok || !data.total || !data.total.budget) { el.innerHTML = head('ยังดึงข้อมูลจาก BPM ไม่ได้ จึงคำนวณเป้าหมายไม่ได้'); return; }
+  if (extrasState !== 'ok') { el.innerHTML = head(extrasState === 'loading' ? 'กำลังโหลด...' : 'โหลดข้อมูลไม่สำเร็จ'); return; }
+  const tree = planTree('plan');
+  const total = sumOf(tree.map((n) => n.budget));
+  if (!total) { el.innerHTML = head('ยังไม่มีข้อมูลแผน'); return; }
 
-  const t = data.total;
   const now = quarterNow();
   const i = targetQuarter ?? now;
-  const gov = targets.find((x) => x.quarter === i + 1);
-  const planPct = t.q ? (sumOf(t.q.slice(0, i + 1)) / t.budget) * 100 : null;
-  const goal = gov ? num(gov.target_pct) : planPct;
-  const goalName = gov ? gov.source : 'แผนการใช้จ่ายสะสมของสถาบัน (จาก BPM)';
-  const actualPct = (t.bpm / t.budget) * 100;
-  const withPoPct = ((t.bpm + num(t.po)) / t.budget) * 100;
+  const goalAmt = sumOf(tree.flatMap((n) => n.months.slice(0, (i + 1) * 3)));
+  const done = spends.filter((x) => x.spent_on <= Q_ENDS[i]);
+  const actual = sumOf(done.map((x) => x.amount));
+  const gap = Math.max(0, goalAmt - actual);
+  const days = Math.round((new Date(Q_ENDS[i]) - new Date(todayBkk())) / 86400000);
+  const time = days > 0 ? `เหลืออีก ${days} วันถึงสิ้นไตรมาส` : days === 0 ? 'วันนี้เป็นวันสุดท้ายของไตรมาส' : 'สิ้นสุดไตรมาสแล้ว';
+  const pairs = catalog.flatMap((c) => c.activities.map((activity) => [c.project, activity]));
+  const filled = pairs.filter(([p, a]) => findBudget(p, a)).length;
 
   const tabs = [0, 1, 2, 3].map((q) => `<button type="button" onclick="pickTargetQuarter(${q})"
     class="px-3 py-1.5 rounded-lg text-xs font-semibold ${q === i ? 'bg-navy-900 text-white' : 'bg-slate-100 text-slate-600'}">ไตรมาส ${q + 1}${q === now ? ' (ปัจจุบัน)' : ''}</button>`).join('');
-  const form = isStaff ? `<form onsubmit="saveTarget(event,${i + 1})" class="no-print flex flex-wrap items-center gap-2 text-xs">
-    <label for="target-input">ตั้งเป้าไตรมาส ${i + 1} (%)</label>
-    <input id="target-input" type="number" min="0" max="100" step="0.01" required value="${gov ? gov.target_pct : ''}" class="w-24 border border-slate-300 rounded-lg px-2 py-1">
-    <button class="px-3 py-1.5 rounded-lg bg-navy-900 text-white font-semibold">บันทึกเป้า</button></form>` : '';
-
-  if (goal === null) { el.innerHTML = head('ยังไม่ได้ตั้งเป้าหมาย') + `<div class="p-4 space-y-3"><div class="no-print flex flex-wrap gap-2">${tabs}</div>${form}</div>`; return; }
-
-  const goalAmt = Math.round(t.budget * goal) / 100;
-  const gap = Math.max(0, goalAmt - t.bpm);
-  const gapPo = Math.max(0, goalAmt - t.bpm - num(t.po));
-  const days = Math.round((new Date(Q_ENDS[i]) - new Date(todayBkk())) / 86400000);
-  const time = days > 0 ? `เหลืออีก ${days} วันถึงสิ้นไตรมาส` : days === 0 ? 'วันนี้เป็นวันสุดท้ายของไตรมาส' : 'สิ้นสุดไตรมาสแล้ว';
   const tile = (label, big, small, cls = 'text-navy-900') => `<div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50">
     <p class="text-xs text-slate-500">${label}</p><p class="text-xl font-bold tabular-nums ${cls}">${big}</p><p class="text-[11px] text-slate-500 tabular-nums">${small}</p></div>`;
 
-  el.innerHTML = head(`เป้าที่ใช้: ${esc(goalName)} · ${time}`) + `
+  el.innerHTML = head(`เป้าหมายและงบตามแผนการปฏิบัติงานและแผนการใช้จ่าย · ยอดเบิกจ่ายจากแบบฟอร์ม · ${time}`) + `
     <div class="p-4 space-y-3">
       <div class="no-print flex flex-wrap gap-2">${tabs}</div>
-      ${i < now ? '<p class="text-xs text-rose-600">BPM ไม่เก็บผลย้อนหลังรายไตรมาส ตัวเลขผลด้านล่างเป็นยอดสะสมปัจจุบัน</p>' : ''}
       <div class="grid grid-cols-2 xl:grid-cols-4 gap-3">
-        ${tile(`เป้าหมายสะสมไตรมาส ${i + 1}`, `${goal.toFixed(2)}%`, `${money(goalAmt)} บาท`)}
-        ${tile('เบิกจ่ายจริง (BPM)', `${actualPct.toFixed(2)}%`, `${money(t.bpm)} บาท`, 'text-teal-700')}
-        ${tile('ต้องเบิกอีกจึงครบเป้า', `${Math.max(0, goal - actualPct).toFixed(2)}%`, `${money(gap)} บาท${gap && days > 0 ? ` · เฉลี่ยวันละ ${money(Math.ceil(gap / days))}` : ''}`, gap ? 'text-rose-600' : 'text-teal-700')}
-        ${tile('คาดการณ์เมื่อ PO เบิกครบ', `${withPoPct.toFixed(2)}%`, gapPo ? `ยังขาดเป้าอีก ${money(gapPo)} บาท` : 'ถึงเป้าหมาย', gapPo ? 'text-amber-600' : 'text-teal-700')}
+        ${tile(`เป้าหมายสะสมถึงไตรมาส ${i + 1}`, `${percent(goalAmt, total)}%`, `${money(goalAmt)} บาท จากงบ ${money(total)}`)}
+        ${tile('เบิกจ่ายแล้ว', `${percent(actual, total)}%`, `${money(actual)} บาท (${done.length} รายการ)`, 'text-teal-700')}
+        ${tile('ต้องเบิกอีกจึงครบเป้า', `${percent(gap, total)}%`, `${money(gap)} บาท${gap && days > 0 ? ` · เฉลี่ยวันละ ${money(Math.ceil(gap / days))}` : ''}`, gap ? 'text-rose-600' : 'text-teal-700')}
+        ${tile('ทำได้เทียบเป้าไตรมาส', `${percent(actual, goalAmt)}%`, `งบทั้งปีคงเหลือ ${money(total - actual)} บาท`, actual >= goalAmt ? 'text-teal-700' : 'text-amber-600')}
       </div>
       <div>
         <div class="relative h-3 rounded-full bg-slate-200 overflow-hidden">
-          <div class="absolute inset-y-0 left-0 bg-teal-200" style="width:${Math.min(100, withPoPct)}%"></div>
-          <div class="absolute inset-y-0 left-0 bg-teal-600" style="width:${Math.min(100, actualPct)}%"></div>
-          <div class="absolute inset-y-0 w-0.5 bg-rose-600" style="left:${Math.min(99.5, goal)}%"></div>
+          <div class="absolute inset-y-0 left-0 bg-teal-600" style="width:${Math.min(100, (actual / total) * 100)}%"></div>
+          <div class="absolute inset-y-0 w-0.5 bg-rose-600" style="left:${Math.min(99.5, (goalAmt / total) * 100)}%"></div>
         </div>
-        <p class="text-[11px] text-slate-500 mt-1">เขียวเข้ม = เบิกแล้ว · เขียวอ่อน = รวม PO · เส้นแดง = เป้าหมาย${
-          planPct !== null && gov ? ` · แผนสะสมของสถาบันถึงไตรมาสนี้ ${planPct.toFixed(2)}%` : ''}</p>
+        <p class="text-[11px] text-slate-500 mt-1">แถบเขียว = เบิกแล้ว · เส้นแดง = เป้าหมาย · เจ้าหน้าที่กรอกงบรายกิจกรรมแล้ว ${filled} จาก ${pairs.length} รายการ</p>
       </div>
-      ${form}
     </div>`;
 }
 function pickTargetQuarter(q) { targetQuarter = q; renderTarget(); }
-
-async function saveTarget(e, quarter) {
-  e.preventDefault();
-  const row = { fiscal_year: FY, quarter, target_pct: num(document.getElementById('target-input').value), source: 'เป้าหมายที่เจ้าหน้าที่กำหนด', updated_at: new Date().toISOString() };
-  const { error } = await sb.from('disbursement_targets').upsert(row).select().single();
-  if (error) return toast(`บันทึกไม่สำเร็จ: ${error.message}`, 'error');
-  toast('บันทึกเป้าหมายแล้ว');
-  await loadExtras();
-}
 
 /* ---------- แผนยุทธศาสตร์ ---------- */
 // รวมรายการหลักกับรายการย่อย ยอดของรายการหลักคำนวณจากรายการย่อยเสมอ
@@ -343,10 +324,15 @@ function openPlanModal(id, parentId) {
 
 /* ---------- งบรายโครงการ / กิจกรรม ---------- */
 const findBudget = (project, activity) => actBudgets.find((b) => b.project === project && b.activity === activity);
+const spendsOf = (project, activity) => spends.filter((x) => x.project === project && x.activity === activity);
+const spentOf = (project, activity) => sumOf(spendsOf(project, activity).map((x) => x.amount));
+const thDate = (d) => new Date(`${d}T00:00:00`).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
 
 function budgetLine(project, activity) {
   const b = findBudget(project, activity);
-  return b ? `<div class="text-[11px] text-navy-800 tabular-nums mt-0.5">งบ ${money(b.budget)} · เบิก ${money(b.disbursed)} (${percent(num(b.disbursed), num(b.budget))}%)</div>` : '';
+  if (!b) return '';
+  const used = spentOf(project, activity);
+  return `<div class="text-[11px] text-navy-800 tabular-nums mt-0.5">งบยุทธศาสตร์ ${money(b.budget)} · เบิก ${money(used)} · เหลือ ${money(num(b.budget) - used)}</div>`;
 }
 
 function budgetIndex(project, activity) {
@@ -355,19 +341,63 @@ function budgetIndex(project, activity) {
   return i;
 }
 
+function spendList(list, withName) {
+  if (!list.length) return '<p class="text-xs text-slate-500">ยังไม่มีการเบิกจ่าย</p>';
+  return `<div class="divide-y divide-slate-100 border border-slate-200 rounded-lg">${list.slice().reverse().map((x) => `
+    <div class="px-3 py-1.5 flex justify-between items-center gap-3 text-xs">
+      <span class="min-w-0">${withName ? `<span class="block font-semibold text-navy-900">${esc(x.project)}</span><span class="block text-teal-700">${esc(x.activity)}</span>` : ''}
+        <span class="text-slate-500">${thDate(x.spent_on)}${x.note ? ` · ${esc(x.note)}` : ''}</span></span>
+      <span class="shrink-0 tabular-nums font-semibold">${money(x.amount)}
+        ${isStaff ? `<button type="button" onclick="deleteSpend(${x.id})" class="no-print ml-2 text-rose-600 underline font-normal">ลบ</button>` : ''}</span>
+    </div>`).join('')}</div>`;
+}
+
+async function deleteSpend(id) {
+  const x = spends.find((y) => y.id === id);
+  if (!x || !confirm(`ลบยอดเบิกจ่าย ${money(x.amount)} บาท?`)) return;
+  const { data, error } = await sb.from('disbursements').delete().eq('id', id).select();
+  if (error || !data.length) return toast(`ลบไม่สำเร็จ: ${error ? error.message : 'ไม่มีสิทธิ์'}`, 'error');
+  closeEl('detail-modal');
+  toast('ลบยอดเบิกจ่ายแล้ว');
+  await loadExtras();
+}
+
 function budgetBlock(project, activity) {
   const b = findBudget(project, activity);
   const edit = isStaff ? `<button type="button" onclick="closeEl('detail-modal');openBudgetModal(${budgetIndex(project, activity)})"
     class="no-print text-xs text-navy-800 underline">${b ? 'แก้ไขงบประมาณ' : 'กรอกงบประมาณ'}</button>` : '';
   const item = (label, v) => `<div><span class="text-xs text-slate-500 block">${label}</span><strong class="tabular-nums">${v}</strong></div>`;
+  const used = spentOf(project, activity);
   return `<div class="p-3.5 border border-slate-200 rounded-xl space-y-2">
-    <div class="flex justify-between items-center"><h4 class="font-bold text-xs text-navy-900">ข้อมูลงบประมาณ</h4>${edit}</div>
-    ${b ? `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-      ${item('งบที่ได้รับ', money(b.budget))}${item('เบิกจ่ายแล้ว', `${money(b.disbursed)} (${percent(num(b.disbursed), num(b.budget))}%)`)}
-      ${item('ใบสั่งซื้อ/จ้าง (PO)', money(b.po))}${item('คงเหลือ', money(num(b.budget) - num(b.disbursed) - num(b.po)))}</div>
-      <p class="text-[11px] text-slate-400">${b.budget_code ? `รหัส ${esc(b.budget_code)} · ` : ''}${b.note ? `${esc(b.note)} · ` : ''}อัปเดต ${new Date(b.updated_at).toLocaleDateString('th-TH')}</p>`
+    <div class="flex justify-between items-center"><h4 class="font-bold text-xs text-navy-900">งบประมาณแผนยุทธศาสตร์</h4>${edit}</div>
+    ${b ? `<div class="grid grid-cols-3 gap-2">${item('งบที่ได้รับ', money(b.budget))}${item('เบิกจ่ายแล้ว', `${money(used)} (${percent(used, num(b.budget))}%)`)}${item('คงเหลือ', money(num(b.budget) - used))}</div>
+      ${spendList(spendsOf(project, activity))}`
     : '<p class="text-xs text-slate-500">เจ้าหน้าที่ยังไม่ได้กรอกงบประมาณ</p>'}
   </div>`;
+}
+
+/* ---------- ช่องเบิกจ่ายในแบบฟอร์ม ---------- */
+function formPair(prefix) {
+  const title = document.getElementById(`${prefix}-title`);
+  const act = document.getElementById(`${prefix}-act`);
+  return title && act ? [title.value, act.value] : null;
+}
+
+// ปรับเฉพาะตัวเลขแสดงผล ไม่ล้างค่าที่ผู้ใช้กำลังพิมพ์
+function updateFormBudget(prefix) {
+  const info = document.getElementById(`${prefix}-budget-info`);
+  const input = document.getElementById(`${prefix}-spend`);
+  const pair = formPair(prefix);
+  if (!info || !input || !pair) return;
+  const b = findBudget(...pair);
+  const used = spentOf(...pair);
+  const left = b ? num(b.budget) - used : 0;
+  input.disabled = !b || left <= 0;
+  if (b && left > 0) input.max = left.toFixed(2); else { input.removeAttribute('max'); input.value = ''; }
+  const item = (label, v, cls = 'text-navy-900') => `<div><span class="block text-xs text-slate-500">${label}</span><strong class="tabular-nums ${cls}">${v}</strong></div>`;
+  info.innerHTML = b
+    ? `<div class="grid grid-cols-3 gap-2">${item('งบที่เจ้าหน้าที่กรอก', money(b.budget))}${item('เบิกจ่ายแล้ว', money(used))}${item('คงเหลือ', money(left), left > 0 ? 'text-teal-700' : 'text-rose-600')}</div>`
+    : `<p class="text-xs text-slate-500">${extrasState === 'loading' ? 'กำลังโหลดงบประมาณ...' : 'เจ้าหน้าที่ยังไม่ได้กรอกงบประมาณของรายการนี้ จึงยังกรอกยอดเบิกจ่ายไม่ได้'}</p>`;
 }
 
 function renderBudgetSettings() {
@@ -385,30 +415,41 @@ function renderBudgetSettings() {
         <button type="button" onclick="openBudgetModal(${budgetIndex(p.project, p.activity)})"
           class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold ${findBudget(p.project, p.activity) ? 'bg-slate-100 text-navy-900' : 'bg-navy-900 text-white'}">
           ${findBudget(p.project, p.activity) ? 'แก้ไข' : 'กรอกงบ'}</button>
-      </div>`).join('')}</div></div>`;
+      </div>`).join('')}</div></div>
+    <div class="${CARD} mt-5 p-5 space-y-2"><h3 class="text-base font-bold text-navy-900">ยอดเบิกจ่ายที่กรอกจากแบบฟอร์ม (${spends.length})</h3>
+      <p class="text-xs text-slate-500">ตรวจและลบรายการที่กรอกผิดได้ที่นี่</p>
+      <div class="max-h-[360px] overflow-y-auto">${spendList(spends, true)}</div></div>`;
+}
+
+const normName = (v) => String(v).toLowerCase().replace(/&/g, 'and').replace(/^[\d.\s]+/, '').replace(/[^a-z0-9ก-๙]/g, '');
+
+// รายการแผนที่ชื่อตรงหรือใกล้เคียงกับโครงการ/กิจกรรม
+function guessPlanItem(project, activity) {
+  const want = normName(activity === DEFAULT_ACT ? project : activity);
+  const items = planItems.filter((x) => x.version === 'plan');
+  return items.find((x) => normName(x.name) === want)
+    || items.find((x) => want.length >= 12 && (normName(x.name).includes(want) || want.includes(normName(x.name))));
 }
 
 function openBudgetModal(index) {
   if (!isStaff) return;
   const { project, activity } = budgetPairs[index];
   const b = findBudget(project, activity);
-  const bpmItems = (typeof bpmData !== 'undefined' && bpmData && bpmData.items) || [];
-  const x = b || { budget_code: '', budget: '', disbursed: '', po: '', note: '' };
+  const guess = b ? null : guessPlanItem(project, activity);
+  const selected = b ? b.plan_item_id : guess && guess.id;
+  const options = planTree('plan').flatMap((n) => [n, ...n.kids.map((k) => ({ ...k, child: true }))]);
   const body = `
     <p class="text-sm font-semibold text-navy-900">${esc(project)}<span class="block text-xs text-teal-700">${esc(activity)}</span></p>
-    <label class="block"><span class="text-xs text-slate-500">รหัสงบประมาณใน BPM (ถ้ามี เลือกแล้วระบบเติมตัวเลขให้ ตรวจและแก้ได้)</span>
-      <select name="budget_code" class="${INPUT}"><option value="">ไม่ระบุ</option>
-      ${bpmItems.map((i) => `<option value="${esc(i.code)}" ${i.code === x.budget_code ? 'selected' : ''}>${esc(i.code)} · ${esc(i.name.slice(0, 80))}</option>`).join('')}
-      ${x.budget_code && !bpmItems.some((i) => i.code === x.budget_code) ? `<option selected value="${esc(x.budget_code)}">${esc(x.budget_code)}</option>` : ''}
+    <label class="block"><span class="text-xs text-slate-500">รายการในแผนยุทธศาสตร์ (เลือกแล้วระบบเติมงบตามแผน)</span>
+      <select name="plan_item_id" required class="${INPUT}"><option value="">-- เลือกรายการในแผน --</option>
+      ${options.map((o) => `<option value="${o.id}" ${o.id === selected ? 'selected' : ''}>${o.child ? '— ' : ''}${esc(o.name.slice(0, 90))} (${money(o.budget)})</option>`).join('')}
       </select></label>
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-      ${moneyField('งบที่ได้รับ (บาท)', 'budget', x.budget, 'required')}${moneyField('เบิกจ่ายแล้ว (บาท)', 'disbursed', x.disbursed)}${moneyField('PO (บาท)', 'po', x.po)}
-    </div>
-    ${field('หมายเหตุ', 'note', x.note, 'maxlength="1000"')}`;
+    ${moneyField('งบประมาณของรายการนี้ (บาท)', 'budget', b ? b.budget : guess ? guess.budget : '', 'required')}
+    ${field('หมายเหตุ', 'note', b ? b.note : '', 'maxlength="1000"')}`;
   const save = async (f) => {
     const v = (n) => f.elements[n].value.trim();
-    const row = { fiscal_year: FY, project, activity, budget_code: v('budget_code'), budget: num(v('budget')),
-      disbursed: num(v('disbursed')), po: num(v('po')), note: v('note'), updated_at: new Date().toISOString() };
+    const row = { fiscal_year: FY, project, activity, plan_item_id: Number(v('plan_item_id')), budget: num(v('budget')), note: v('note'), updated_at: new Date().toISOString() };
+    if (row.budget < spentOf(project, activity)) { toast(`งบน้อยกว่ายอดที่เบิกไปแล้ว (${money(spentOf(project, activity))} บาท)`, 'error'); return false; }
     const { error } = await sb.from('activity_budgets').upsert(row).select().single();
     if (error) { toast(`บันทึกไม่สำเร็จ: ${error.message}`, 'error'); return false; }
     toast('บันทึกงบประมาณแล้ว');
@@ -416,6 +457,7 @@ function openBudgetModal(index) {
     return true;
   };
   const remove = b ? async () => {
+    if (spendsOf(project, activity).length) { toast('รายการนี้มียอดเบิกจ่ายแล้ว ต้องลบยอดเบิกจ่ายก่อน', 'error'); return false; }
     if (!confirm('ลบข้อมูลงบประมาณของรายการนี้?')) return false;
     const { data, error } = await sb.from('activity_budgets').delete().match({ fiscal_year: FY, project, activity }).select();
     if (error || !data.length) { toast(`ลบไม่สำเร็จ: ${error ? error.message : 'ไม่มีสิทธิ์'}`, 'error'); return false; }
@@ -423,12 +465,9 @@ function openBudgetModal(index) {
     await loadExtras();
     return true;
   } : null;
-  const form = budgetModal('ข้อมูลงบประมาณ', body, save, remove);
-  form.elements.budget_code.onchange = (e) => {
-    const i = bpmItems.find((y) => y.code === e.target.value);
-    if (!i) return;
-    form.elements.budget.value = i.budget;
-    form.elements.disbursed.value = i.bpm;
-    form.elements.po.value = i.po;
+  const form = budgetModal('งบประมาณตามแผนยุทธศาสตร์', body, save, remove);
+  form.elements.plan_item_id.onchange = (e) => {
+    const picked = options.find((o) => o.id === Number(e.target.value));
+    if (picked) form.elements.budget.value = picked.budget;
   };
 }

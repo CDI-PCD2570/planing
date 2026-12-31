@@ -1,6 +1,7 @@
 /* รูปแบบการพิมพ์ทั้งหมดของ CDI PCD (A4 แนวตั้ง) */
 @media print {
-  @page { size: A4 portrait and landscape; margin: 12mm; }
+  @page { size: A4 portrait; margin: 12mm; }
+  @page wide { size: A4 landscape; margin: 12mm; }
 
   *, *::before, *::after {
     -webkit-print-color-adjust: exact !important;
@@ -82,6 +83,14 @@
     white-space: normal !important;
     padding: 3px 4px !important;
     border-bottom: 1px solid #e2e8f0;
+  }
+
+  /* พิมพ์หน้างบประมาณจาก BPM (แนวนอน เพราะตารางกว้าง) */
+  body.print-bpm #view-dashboard { display: none !important; }
+  body.print-bpm #view-bpm { display: block !important; page: wide; }
+  body.print-bpm #view-bpm [class*="max-h-"], body.print-bpm #view-bpm [class*="overflow-"] {
+    max-height: none !important;
+    overflow: visible !important;
   }
 
   /* พิมพ์เฉพาะรายละเอียดรายการ (เมื่อเปิดหน้าต่างรายละเอียดอยู่) */

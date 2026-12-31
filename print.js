@@ -28,6 +28,10 @@
       document.body.classList.add('print-detail');
       return;
     }
+    if (currentTab === 'bpm') {
+      document.body.classList.add('print-bpm');
+      return;
+    }
     const view = document.getElementById('view-dashboard');
     if (!view.classList.contains('active')) {
       view.classList.add('active'); // กราฟต้องมองเห็นได้จึงจะวัดขนาดถูก
@@ -37,7 +41,7 @@
   });
 
   window.addEventListener('afterprint', () => {
-    document.body.classList.remove('print-detail');
+    document.body.classList.remove('print-detail', 'print-bpm');
     if (restoreTab) {
       document.getElementById('view-dashboard').classList.remove('active');
       restoreTab = false;
@@ -54,4 +58,5 @@
   };
 
   window.printDetail = () => window.print();
+  window.printBpm = () => window.print(); // beforeprint เลือกหน้า BPM ให้เอง
 })();
