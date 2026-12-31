@@ -194,6 +194,11 @@
           </span>
         </div>
       </div>
+      <button type="button" onclick="toggleNoti()" aria-label="การแจ้งเตือน"
+          class="relative flex ml-auto mr-2 w-10 h-10 rounded-lg bg-white/10 text-white items-center justify-center shrink-0">
+          <i data-lucide="bell" class="w-5 h-5"></i>
+          <span data-noti-count class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-[10px] font-bold leading-[18px] text-center"></span>
+        </button>
       <button
         id="auth-mobile"
         type="button"
@@ -225,6 +230,11 @@
             การติดตามความคืบหน้าโครงการและกิจกรรม
           </p>
         </div>
+        <button type="button" onclick="toggleNoti()" aria-label="การแจ้งเตือน"
+          class="relative hidden lg:flex ml-auto w-10 h-10 rounded-lg bg-white/10 text-white items-center justify-center shrink-0">
+          <i data-lucide="bell" class="w-5 h-5"></i>
+          <span data-noti-count class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-[10px] font-bold leading-[18px] text-center"></span>
+        </button>
       </div>
     </div>
 
@@ -235,7 +245,9 @@
           <h2 class="text-lg sm:text-xl font-bold text-navy-900">หน้าแรก</h2>
           <p class="text-xs sm:text-sm text-slate-500">กรุณาเลือกรายการที่ต้องการ</p>
         </div>
+        <div id="home-alerts"></div>
         <div id="home-cards" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"></div>
+        <div id="home-calendar" class="card-edge bg-white rounded-xl border border-slate-200 overflow-hidden"></div>
       </section>
 
       <section id="view-plan" class="view-section space-y-4">
@@ -3338,6 +3350,8 @@
         .subscribe();
     });
   </script>
+  <div id="noti-panel" class="no-print hidden fixed right-3 top-16 lg:right-6 lg:top-20 z-[45] w-[min(380px,calc(100vw-24px))]
+    max-h-[70vh] flex flex-col bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden"></div>
   <script src="budget.js"></script>
   <script src="print.js"></script>
 </body>

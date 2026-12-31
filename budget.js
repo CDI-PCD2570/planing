@@ -49,6 +49,8 @@ function renderExtras() {
   renderTarget();
   renderPlan();
   renderBudgetSettings();
+  renderCalendar();
+  renderNoti();
   updateFormBudget('inline');
   updateFormBudget('modal');
 }
@@ -274,7 +276,7 @@ const moneyField = (label, name, value, attrs = '') => field(label, name, value,
 function openPlanModal(id, parentId) {
   const item = id ? planItems.find((x) => x.id === id) : null;
   const parent = parentId ? planItems.find((x) => x.id === parentId) : null;
-  const version = planView.version;
+  const version = item ? item.version : planView.version;
   const kids = item ? (planTree(version).find((n) => n.id === item.id)?.kids || []) : [];
   const x = item || { name: '', unit: '', target: '', budget: 0, months: Array(12).fill(0), quarter_targets: ['', '', '', ''], owner: '', note: '' };
   const lock = kids.length ? 'disabled' : '';
@@ -287,6 +289,8 @@ function openPlanModal(id, parentId) {
     <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">${FY_MONTHS.map((m, i) => moneyField(m, `m${i}`, kids.length ? sumOf(kids.map((k) => k.months[i])) : x.months[i], lock)).join('')}</div>
     <p class="text-xs font-semibold text-navy-900">เป้าหมายรายไตรมาส</p>
     <div class="grid grid-cols-4 gap-2">${[0, 1, 2, 3].map((q) => field(`ไตรมาส ${q + 1}`, `t${q}`, x.quarter_targets[q])).join('')}</div>
+    ${kids.length || version !== 'plan' ? '' : `<p class="text-xs font-semibold text-navy-900">วันดำเนินงานจริง (ใช้แสดงในปฏิทินและแจ้งเตือน)</p>
+    <div class="grid grid-cols-2 gap-2">${field('วันเริ่ม', 'start_date', x.start_date || '', 'type="date"')}${field('วันสิ้นสุด (ไม่บังคับ)', 'end_date', x.end_date || '', 'type="date"')}</div>`}
     ${field('หมายเหตุ', 'note', x.note)}`;
 
   const save = async (f) => {
@@ -294,6 +298,12 @@ function openPlanModal(id, parentId) {
     const row = { name: v('name'), unit: v('unit'), target: v('target'), owner: v('owner'), note: v('note'),
       quarter_targets: [0, 1, 2, 3].map((q) => v(`t${q}`)), updated_at: new Date().toISOString() };
     if (!kids.length) Object.assign(row, { budget: num(v('budget')), months: FY_MONTHS.map((_, i) => num(v(`m${i}`))) });
+    if (f.elements.start_date) {
+      const start = v('start_date') || null;
+      const end = v('end_date') || null;
+      if (end && (!start || end < start)) { toast('กรุณาตรวจวันเริ่มและวันสิ้นสุด', 'error'); return false; }
+      Object.assign(row, { start_date: start, end_date: end });
+    }
     let query;
     if (item) query = sb.from('plan_items').update(row).eq('id', item.id);
     else {
@@ -471,3 +481,192 @@ function openBudgetModal(index) {
     if (picked) form.elements.budget.value = picked.budget;
   };
 }
+
+/* ---------- ปฏิทินการดำเนินงานและการแจ้งเตือน ---------- */
+const NOTI_DAYS = 30;
+const DAY_MS = 86400000;
+let calMonth = null; // ลำดับเดือนในปีงบประมาณ 0 = ต.ค.
+let calDay = null;
+
+const isoDay = (y, m, d) => new Date(Date.UTC(y, m, d)).toISOString().slice(0, 10);
+const fyYear = (i) => (i < 3 ? FY - 544 : FY - 543);
+const fyMonthNo = (i) => (9 + i) % 12;
+const monthStart = (i) => isoDay(fyYear(i), fyMonthNo(i), 1);
+const monthEnd = (i) => isoDay(fyYear(i), fyMonthNo(i) + 1, 0);
+const daysBetween = (from, to) => Math.round((new Date(to) - new Date(from)) / DAY_MS);
+const fullDate = (d) => new Date(`${d}T00:00:00`).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
+const nowFyMonth = () => {
+  const t = todayBkk();
+  if (t < monthStart(0)) return 0;
+  if (t > monthEnd(11)) return 11;
+  return (Number(t.slice(5, 7)) + 2) % 12;
+};
+
+// กำหนดการจากแผนยุทธศาสตร์: ใช้วันที่เจ้าหน้าที่ระบุ ถ้าไม่มีใช้ช่วงเดือนที่ลงงบต่อเนื่องกัน
+function calEvents() {
+  const leaves = planTree('plan').flatMap((n) => (n.kids.length ? n.kids : [n]));
+  return leaves.flatMap((item) => {
+    if (item.start_date) return [{ item, start: item.start_date, end: item.end_date || item.start_date, exact: true }];
+    const runs = [];
+    item.months.forEach((v, i) => {
+      if (num(v) <= 0) return;
+      const last = runs[runs.length - 1];
+      if (last && last.to === i - 1) last.to = i;
+      else runs.push({ from: i, to: i });
+    });
+    return runs.map((r) => ({ item, start: monthStart(r.from), end: monthEnd(r.to), exact: false }));
+  }).sort((a, b) => a.start.localeCompare(b.start) || a.item.sort_order - b.item.sort_order);
+}
+
+function countdown(ev) {
+  const today = todayBkk();
+  const left = daysBetween(today, ev.start);
+  if (left > 1) return { text: `อีก ${left} วัน`, cls: left <= 7 ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700' };
+  if (left === 1) return { text: 'พรุ่งนี้', cls: 'bg-rose-100 text-rose-700' };
+  if (left === 0) return { text: 'เริ่มวันนี้', cls: 'bg-rose-600 text-white' };
+  if (today <= ev.end) return { text: ev.exact ? 'กำลังดำเนินการ' : 'อยู่ในช่วงเดือนตามแผน', cls: 'bg-teal-100 text-teal-800' };
+  return { text: 'พ้นกำหนดตามแผน', cls: 'bg-slate-100 text-slate-500' };
+}
+
+const whenText = (ev) => (ev.exact
+  ? (ev.start === ev.end ? fullDate(ev.start) : `${fullDate(ev.start)} – ${fullDate(ev.end)}`)
+  : `เริ่มตามแผนเดือน ${new Date(`${ev.start}T00:00:00`).toLocaleDateString('th-TH', { month: 'short', year: '2-digit' })} · ยังไม่ระบุวันแน่นอน`);
+
+function eventRow(ev, amountLabel = '') {
+  const c = countdown(ev);
+  return `<div class="px-4 py-2.5 flex items-start justify-between gap-3">
+    <div class="min-w-0">
+      <p class="text-sm font-semibold text-navy-900">${esc(ev.item.name)}</p>
+      <p class="text-[11px] text-slate-500">${whenText(ev)}${ev.item.owner ? ` · ${esc(ev.item.owner)}` : ''}</p>
+      ${amountLabel ? `<p class="text-[11px] text-navy-800 tabular-nums">${amountLabel}</p>` : ''}
+    </div>
+    <div class="shrink-0 text-right space-y-1">
+      <span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold ${c.cls}">${c.text}</span>
+      ${isStaff ? `<button type="button" onclick="openPlanModal(${ev.item.id})" class="no-print block ml-auto text-[11px] text-navy-800 underline">${ev.exact ? 'แก้วันที่' : 'ระบุวันที่'}</button>` : ''}
+    </div></div>`;
+}
+
+function pickMonth(i) { calMonth = i; calDay = null; renderCalendar(); }
+function pickDay(d) { calDay = calDay === d ? null : d; renderCalendar(); }
+
+function renderCalendar() {
+  const el = document.getElementById('home-calendar');
+  if (!el) return;
+  const head = `<div class="px-4 sm:px-5 py-3.5 border-b border-slate-100">
+    <h3 class="text-sm sm:text-base font-bold text-navy-900">ปฏิทินการดำเนินงาน ปีงบประมาณ ${FY}</h3>
+    <p class="text-xs text-slate-500">โครงการ/กิจกรรมตามงบประมาณแผนยุทธศาสตร์ แยกตามไตรมาส</p></div>`;
+  if (extrasState !== 'ok') { el.innerHTML = head + `<p class="p-4 text-sm text-slate-500">${extrasState === 'loading' ? 'กำลังโหลด...' : 'โหลดข้อมูลไม่สำเร็จ'}</p>`; return; }
+
+  if (calMonth === null) calMonth = nowFyMonth();
+  const quarter = Math.floor(calMonth / 3);
+  const tree = planTree('plan');
+  const thMonth = (i, style) => new Date(`${monthStart(i)}T00:00:00`).toLocaleDateString('th-TH', { month: style });
+
+  const quarters = [0, 1, 2, 3].map((q) => `<button type="button" onclick="pickMonth(${q * 3})"
+    class="p-2.5 rounded-xl border text-left ${q === quarter ? 'bg-navy-900 text-white border-navy-900' : 'bg-white border-slate-200 text-navy-900'}">
+    <span class="block text-xs font-semibold">ไตรมาส ${q + 1} · ${thMonth(q * 3, 'short')}–${thMonth(q * 3 + 2, 'short')}</span>
+    <span class="block text-sm font-bold tabular-nums">${money(sumOf(tree.map((n) => quarterSum(n, q))))} บาท</span></button>`).join('');
+  const months = [0, 1, 2].map((k) => quarter * 3 + k).map((i) => `<button type="button" onclick="pickMonth(${i})"
+    class="px-3 py-1.5 rounded-lg text-xs font-semibold ${i === calMonth ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-600'}">${thMonth(i, 'long')} ${fyYear(i) + 543}</button>`).join('');
+
+  const first = monthStart(calMonth);
+  const last = monthEnd(calMonth);
+  const events = calEvents();
+  const inMonth = events.filter((ev) => ev.start <= last && ev.end >= first);
+  const dated = inMonth.filter((ev) => ev.exact);
+  const today = todayBkk();
+  const cells = Array(new Date(`${first}T00:00:00Z`).getUTCDay()).fill('<div></div>');
+  for (let d = 1; d <= Number(last.slice(8)); d++) {
+    const date = isoDay(fyYear(calMonth), fyMonthNo(calMonth), d);
+    const hits = dated.filter((ev) => ev.start <= date && ev.end >= date).length;
+    cells.push(`<button type="button" onclick="pickDay('${date}')" aria-label="${fullDate(date)}${hits ? ` มี ${hits} กิจกรรม` : ''}"
+      class="h-11 sm:h-12 rounded-lg border text-xs flex flex-col items-center justify-center ${date === calDay ? 'border-navy-900 border-2' : 'border-slate-100'} ${date === today ? 'bg-navy-900 text-white font-bold' : hits ? 'bg-teal-50 text-navy-900' : 'text-slate-600'}">
+      <span>${d}</span>${hits ? `<span class="mt-0.5 px-1.5 rounded-full bg-teal-600 text-white text-[10px] leading-4">${hits}</span>` : ''}</button>`);
+  }
+
+  const amount = (ev) => {
+    const v = num(ev.item.months[calMonth]);
+    return v ? `งบเดือนนี้ ${money(v)} บาท` : `งบรวม ${money(ev.item.budget)} บาท`;
+  };
+  const list = calDay ? dated.filter((ev) => ev.start <= calDay && ev.end >= calDay) : inMonth;
+
+  el.innerHTML = head + `
+    <div class="p-3 sm:p-4 space-y-3">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">${quarters}</div>
+      <div class="flex flex-wrap gap-2">${months}</div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+        <div>
+          <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-slate-500 mb-1">${['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'].map((d) => `<div>${d}</div>`).join('')}</div>
+          <div class="grid grid-cols-7 gap-1">${cells.join('')}</div>
+          <p class="text-[11px] text-slate-500 mt-2">ตัวเลขในวันที่ = จำนวนกิจกรรมที่เจ้าหน้าที่ระบุวันดำเนินงานแล้ว แตะวันเพื่อดูรายการ</p>
+        </div>
+        <div class="border border-slate-200 rounded-xl overflow-hidden">
+          <p class="px-4 py-2 bg-slate-50 text-xs font-semibold text-navy-900">${calDay ? `วันที่ ${fullDate(calDay)}` : `เดือน${thMonth(calMonth, 'long')}`} · ${list.length} รายการ</p>
+          <div class="divide-y divide-slate-100 max-h-[380px] overflow-y-auto">${list.map((ev) => eventRow(ev, amount(ev))).join('') || '<p class="p-4 text-xs text-slate-500">ไม่มีรายการ</p>'}</div>
+        </div>
+      </div>
+    </div>`;
+}
+
+// รายการที่ต้องแจ้งเตือน: เริ่มภายใน 30 วัน และกิจกรรมที่ระบุวันแล้วและกำลังดำเนินการ
+function notiEvents() {
+  const today = todayBkk();
+  return calEvents().filter((ev) => {
+    const left = daysBetween(today, ev.start);
+    return (left >= 0 && left <= NOTI_DAYS) || (ev.exact && left < 0 && ev.end >= today);
+  });
+}
+
+function renderNoti() {
+  const list = extrasState === 'ok' ? notiEvents() : [];
+  document.querySelectorAll('[data-noti-count]').forEach((b) => {
+    b.textContent = list.length > 99 ? '99+' : list.length;
+    b.classList.toggle('hidden', !list.length);
+  });
+  const next = extrasState === 'ok' ? calEvents().find((ev) => ev.start > todayBkk()) : null;
+
+  const alerts = document.getElementById('home-alerts');
+  if (alerts) {
+    const shown = list.length ? list.slice(0, 3) : next ? [next] : [];
+    alerts.innerHTML = shown.length ? `<div class="rounded-xl border border-amber-300 bg-amber-50 overflow-hidden">
+      <div class="px-4 py-2 flex justify-between items-center gap-2 text-xs font-semibold text-amber-800">
+        <span>แจ้งเตือนกำหนดดำเนินงาน${list.length ? ` · ${list.length} รายการ` : ''}</span>
+        ${list.length > 3 ? '<button type="button" onclick="toggleNoti()" class="underline">ดูทั้งหมด</button>' : ''}</div>
+      <div class="divide-y divide-amber-200 bg-white">${shown.map((ev) => eventRow(ev)).join('')}</div></div>` : '';
+  }
+
+  const panel = document.getElementById('noti-panel');
+  if (panel && !panel.classList.contains('hidden')) {
+    const ask = 'Notification' in window && Notification.permission === 'default';
+    panel.innerHTML = `<div class="px-4 py-2.5 bg-navy-900 text-white text-sm font-bold flex justify-between">
+        <span>แจ้งเตือน (ภายใน ${NOTI_DAYS} วัน)</span><button type="button" onclick="toggleNoti()" aria-label="ปิด">✕</button></div>
+      <div class="divide-y divide-slate-100 overflow-y-auto">${list.map((ev) => eventRow(ev)).join('') || `<p class="p-4 text-xs text-slate-500">ไม่มีกิจกรรมที่ใกล้ถึงกำหนด</p>${next ? eventRow(next) : ''}`}</div>
+      ${ask ? '<button type="button" onclick="allowNoti()" class="px-4 py-2.5 border-t border-slate-200 text-xs font-semibold text-teal-700">เปิดแจ้งเตือนบนเบราว์เซอร์นี้</button>' : ''}`;
+  }
+  pushBrowserNoti(list);
+}
+
+function toggleNoti() {
+  document.getElementById('noti-panel').classList.toggle('hidden');
+  renderNoti();
+}
+
+async function allowNoti() {
+  if (await Notification.requestPermission() !== 'granted') toast('เบราว์เซอร์ไม่อนุญาตการแจ้งเตือน', 'info');
+  renderNoti();
+}
+
+// เด้งแจ้งเตือนของเบราว์เซอร์วันละครั้ง เมื่อเปิดเว็บ (เบราว์เซอร์มือถือบางรุ่นไม่รองรับ)
+function pushBrowserNoti(list) {
+  if (!list.length || !('Notification' in window) || Notification.permission !== 'granted') return;
+  try {
+    if (localStorage.getItem('cdi-pcd-noti') === todayBkk()) return;
+    new Notification('CDI PCD · กำหนดดำเนินงาน', {
+      body: `${countdown(list[0]).text}: ${list[0].item.name}${list.length > 1 ? ` และอีก ${list.length - 1} รายการ` : ''}`,
+    });
+    localStorage.setItem('cdi-pcd-noti', todayBkk());
+  } catch { /* อุปกรณ์ไม่รองรับ ใช้กระดิ่งในเว็บแทน */ }
+}
+
+// ข้ามวันแล้วตัวเลขนับถอยหลังต้องเปลี่ยน แม้เปิดหน้าค้างไว้
+setInterval(() => { renderCalendar(); renderNoti(); }, 3600000);
