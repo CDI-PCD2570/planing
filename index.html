@@ -247,7 +247,7 @@
           <div class="flex flex-col sm:flex-row gap-2">
             <select aria-label="ชุดข้อมูลแผน" onchange="setPlan('version', this.value)" class="border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
               <option value="plan">แผนตั้งต้น (ข้อมูล ณ 14 ก.ย. 2569)</option>
-              <option value="allocated">หลังปรับจัดสรร (ทดสอบระบบ)</option>
+              <option value="allocated">หลังปรับจัดสรร (เฉพาะส่วนกลาง สพช.)</option>
             </select>
             <input type="search" aria-label="ค้นหาในแผน" placeholder="ค้นหาโครงการ / กิจกรรม" oninput="setPlan('search', this.value)" class="border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
             <button type="button" id="plan-add" onclick="openPlanModal(null)" class="hidden px-4 py-2 rounded-xl bg-navy-900 text-white text-sm font-semibold">+ เพิ่มรายการ</button>
