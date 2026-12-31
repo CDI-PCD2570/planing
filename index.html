@@ -230,7 +230,33 @@
 
     <main class="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 lg:pb-10">
       <!-- VIEW 1: UNIFIED NON-OVERLAPPING DASHBOARD -->
-      <section id="view-dashboard" class="view-section active space-y-6 is-loading">
+      <section id="view-home" class="view-section active space-y-5 max-w-5xl mx-auto">
+        <div>
+          <h2 class="text-lg sm:text-xl font-bold text-navy-900">หน้าแรก</h2>
+          <p class="text-xs sm:text-sm text-slate-500">เลือกงานที่ต้องการทำ</p>
+        </div>
+        <div id="home-cards" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+      </section>
+
+      <section id="view-plan" class="view-section space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
+          <div>
+            <h2 class="text-lg sm:text-xl font-bold text-navy-900">งบประมาณแผนยุทธศาสตร์</h2>
+            <p class="text-xs sm:text-sm text-slate-500">แผนการปฏิบัติงานและแผนการใช้จ่ายงบประมาณ ปีงบประมาณ 2570 · แผนงานยุทธศาสตร์เสริมสร้างพลังทางสังคม (หน่วย: บาท)</p>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <select aria-label="ชุดข้อมูลแผน" onchange="setPlan('version', this.value)" class="border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
+              <option value="plan">แผนตั้งต้น (ข้อมูล ณ 14 ก.ย. 2569)</option>
+              <option value="allocated">หลังปรับจัดสรร (แสดงไตรมาส 1–2)</option>
+            </select>
+            <input type="search" aria-label="ค้นหาในแผน" placeholder="ค้นหาโครงการ / กิจกรรม" oninput="setPlan('search', this.value)" class="border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
+            <button type="button" id="plan-add" onclick="openPlanModal(null)" class="hidden px-4 py-2 rounded-xl bg-navy-900 text-white text-sm font-semibold">+ เพิ่มรายการ</button>
+          </div>
+        </div>
+        <div id="plan-body" class="space-y-4"></div>
+      </section>
+
+      <section id="view-dashboard" class="view-section space-y-6 is-loading">
         <div class="sk-wrap sk-stack"><span class="sr-only" role="status">กำลังโหลดข้อมูล</span>
           <div class="sk" style="height:96px;border-radius:16px"></div>
           <div class="sk-grid" aria-hidden="true"><div class="sk-box sk-col"><span class="sk" style="height:14px;width:55%"></span><span class="sk" style="height:32px;width:70%"></span><span class="sk" style="height:10px;width:40%"></span></div><div class="sk-box sk-col"><span class="sk" style="height:14px;width:55%"></span><span class="sk" style="height:32px;width:70%"></span><span class="sk" style="height:10px;width:40%"></span></div><div class="sk-box sk-col"><span class="sk" style="height:14px;width:55%"></span><span class="sk" style="height:32px;width:70%"></span><span class="sk" style="height:10px;width:40%"></span></div><div class="sk-box sk-col"><span class="sk" style="height:14px;width:55%"></span><span class="sk" style="height:32px;width:70%"></span><span class="sk" style="height:10px;width:40%"></span></div></div>
@@ -326,6 +352,7 @@
         </div>
 
         <!-- งบประมาณจาก BPM -->
+        <div id="dash-target" class="card-edge bg-white rounded-xl border border-slate-200 overflow-hidden"></div>
         <div id="dash-bpm" class="card-edge bg-white rounded-xl border border-slate-200 overflow-hidden"></div>
 
         <!-- Group 1: Standalone Projects (Active / Pending) -->
@@ -601,6 +628,7 @@
             </div>
           </div>
         </div>
+        <div id="set-budgets"></div>
       </section>
     </main>
 
@@ -617,7 +645,7 @@
     id="mobile-nav"
     aria-label="แถบนำทางมือถือ"
     class="no-print lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white
-      border-t border-slate-200 px-2 py-1 grid grid-cols-4 gap-1"
+      border-t border-slate-200 px-1 py-1 grid grid-cols-6 gap-0.5"
   ></nav>
 
   <!-- Detail Modal -->
@@ -869,9 +897,11 @@
     ];
     const MONTHS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
     const TABS = [
+      { id: 'home', label: 'หน้าแรก', short: 'หน้าแรก', icon: 'house' },
       { id: 'dashboard', label: 'แดชบอร์ด', short: 'แดชบอร์ด', icon: 'layout-dashboard' },
-      { id: 'tracking', label: 'ติดตามความคืบหน้า', short: 'ติดตามงาน', icon: 'clipboard-list' },
-      { id: 'form', label: 'กรอกแบบฟอร์ม', short: 'กรอกแบบฟอร์ม', icon: 'file-plus-2' },
+      { id: 'tracking', label: 'ติดตามความคืบหน้า', short: 'ติดตาม', icon: 'clipboard-list' },
+      { id: 'plan', label: 'งบประมาณแผนยุทธศาสตร์', short: 'งบแผน', icon: 'wallet' },
+      { id: 'form', label: 'กรอกแบบฟอร์ม', short: 'กรอกฟอร์ม', icon: 'file-plus-2' },
       { id: 'settings', label: 'ตั้งค่า (หลังบ้าน)', short: 'ตั้งค่า', icon: 'settings' },
     ];
     const RLS_SQL = [
@@ -884,7 +914,7 @@
     let projects = [];
     let catalog = [];
     let isStaff = false;
-    let currentTab = 'dashboard';
+    let currentTab = 'home';
     let scopeMode = 'reported';
     let phaseFilter = 'all';
     let expandedProjects = new Set();
@@ -1317,6 +1347,7 @@
     }
 
     function renderBpm() {
+      if (window.renderExtras) setTimeout(renderExtras); // หน้าแรกและการ์ดเป้าหมายใช้ยอดจาก BPM
       const mount = document.getElementById('dash-bpm');
       const head = (extra) => `
         <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap justify-between items-center gap-2">
@@ -2441,6 +2472,7 @@
               <div class="font-semibold text-navy-900">${esc(x.title)}</div>
               <div class="text-xs text-teal-700 mt-0.5">${esc(x.activity)}</div>
               <div class="text-xs text-slate-400 tabular-nums mt-0.5">${esc(x.dt)}</div>
+              ${window.budgetLine ? budgetLine(x.title, x.raw ? x.raw.activity : x.rawActivity) : ''}
             </td>
             <td class="py-3 px-3 text-xs text-slate-600">${esc(x.department)}</td>
             <td class="py-3 px-3 text-xs tabular-nums">
@@ -2511,6 +2543,7 @@
           <p class="p-4 border border-slate-200 rounded-xl text-slate-600 text-xs leading-relaxed">
             รายการนี้อยู่ในแผนงานที่กำหนดไว้แล้วแต่ยังไม่มีการรายงานผลความคืบหน้า กดปุ่มด้านล่างเพื่อกรอกรายงานผลได้ทันที
           </p>
+          ${window.budgetBlock ? budgetBlock(u.project, u.activity) : ''}
         </div>
         <div class="bg-slate-50 px-5 py-3 border-t border-slate-200 flex justify-end gap-2">
           <button type="button" onclick="closeEl('detail-modal')" class="px-4 py-1.5 border bg-white rounded-xl text-xs">ปิด</button>
@@ -2551,6 +2584,7 @@
           <div class="p-3.5 border border-slate-200 rounded-xl whitespace-pre-line text-slate-700">
             ${esc(r.details || 'ยังไม่มีรายละเอียดเพิ่มเติม')}
           </div>
+          ${window.budgetBlock ? budgetBlock(r.title, r.activity) : ''}
           <div>
             <h4 class="font-bold text-xs text-navy-900 mb-2">ประวัติการอัปเดต (${logs.length} ครั้ง)</h4>
             <div class="divide-y divide-slate-100 border border-slate-200 rounded-xl max-h-44 overflow-y-auto">
@@ -2757,6 +2791,7 @@
       if (id === 'dashboard') renderDashboard();
       if (id === 'tracking') renderTracking();
       if (id === 'settings') renderSettings();
+      if (window.renderExtras) renderExtras();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
@@ -2811,6 +2846,9 @@
       renderDashboard();
       renderTracking();
       renderSettings();
+      const planAdd = document.getElementById('plan-add');
+      if (planAdd) planAdd.classList.toggle('hidden', !isStaff);
+      if (window.renderExtras) renderExtras();
     }
 
     function hideSkeleton() {
@@ -3244,6 +3282,7 @@
       } catch {}
 
       loadBpm();
+      loadExtras(); // แผน งบรายกิจกรรม และเป้าเบิกจ่าย
       await loadAllData(false);
       let rtTimer = null;
       const scheduleReload = () => {
@@ -3256,6 +3295,7 @@
         .subscribe();
     });
   </script>
+  <script src="budget.js"></script>
   <script src="print.js"></script>
 </body>
 </html>
