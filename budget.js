@@ -10,7 +10,7 @@ let planItems = [];
 let actBudgets = [];
 let spends = []; // ยอดเบิกจ่ายงบยุทธศาสตร์ที่กรอกจากแบบฟอร์ม
 let extrasState = 'loading'; // loading | ok | error
-let planView = { version: 'plan', quarter: 0, search: '', closed: new Set() };
+let planView = { version: 'plan', quarter: 0, search: '', closed: new Set(), sort: { key: '', dir: 1 } };
 let targetQuarter = null;
 let budgetPairs = [];
 
@@ -180,6 +180,32 @@ function renderPlan() {
     ${parent ? `<button type="button" onclick="openPlanModal(null,${x.id})" class="text-xs text-teal-700 underline ml-2">+ ย่อย</button>` : ''}</span>` : '');
   const targetText = (x) => (sel ? x.quarter_targets[sel - 1] : x.target);
 
+  // เรียงรายการหลัก และรายการย่อยภายในกลุ่มเดียวกัน (กดครั้งที่ 3 กลับลำดับตามแผน)
+  const columns = [
+    { key: 'name', label: 'โครงการ / กิจกรรม', get: (x) => x.name },
+    { key: 'target', label: 'เป้าหมาย', get: (x) => parseFloat(String(targetText(x) || '').replace(/,/g, '')) },
+    { key: 'budget', label: 'งบประมาณ', get: (x) => num(x.budget) },
+    ...cols.map((c, i) => ({ key: `c${i}`, label: c.label, get: (x) => num(c.get(x)) })),
+  ];
+  const { key: sortKey, dir } = planView.sort;
+  const column = columns.find((c) => c.key === sortKey);
+  if (column) {
+    const compare = (a, b) => {
+      const x = column.get(a);
+      const y = column.get(b);
+      if (typeof x === 'string') return x.localeCompare(y, 'th', { numeric: true }) * dir;
+      if (Number.isNaN(x) || Number.isNaN(y)) return Number.isNaN(x) - Number.isNaN(y); // ไม่มีตัวเลขอยู่ท้าย
+      return (x - y) * dir;
+    };
+    rows.sort((a, b) => compare(a.node, b.node));
+    rows.forEach((r) => r.kids.sort(compare));
+  }
+  const sortButton = (c, cls) => {
+    const on = c.key === sortKey;
+    return `<button type="button" onclick="setPlanSort('${c.key}')" title="เรียงตาม${c.label}" class="${cls}">${c.label} <span class="${on ? '' : 'opacity-50'}" aria-hidden="true">${on ? (dir === 1 ? '↑' : '↓') : '↕'}</span></button>`;
+  };
+  const th = (c, align) => `<th class="py-3 px-2 ${align} whitespace-nowrap"${c.key === sortKey ? ` aria-sort="${dir === 1 ? 'ascending' : 'descending'}"` : ''}>${sortButton(c, `min-h-[28px] hover:text-teal-300 ${c.key === sortKey ? 'text-teal-300' : ''}`)}</th>`;
+
   const tr = (x, isKid, hasKids) => `
     <tr class="${isKid ? 'bg-white' : 'bg-slate-50/70'} align-top">
       <td class="py-2.5 px-3 ${isKid ? 'pl-9' : ''} min-w-[320px]">
@@ -211,13 +237,12 @@ function renderPlan() {
       ${stat(0, 'งบประมาณรวมทั้งปี', total)}
       ${qTotals.map((v, q) => stat(q + 1, `ไตรมาส ${q + 1} (${FY_MONTHS[q * 3]}–${FY_MONTHS[q * 3 + 2]})`, v)).join('')}
     </div>
-    <div class="${CARD} overflow-hidden">
+    <div class="${CARD} overflow-clip">
       ${!rows.length ? '<p class="p-8 text-center text-sm text-slate-500">ไม่พบรายการที่ตรงเงื่อนไข</p>' : `
-      <div class="hidden lg:block overflow-x-auto">
+      <div class="hidden lg:block table-scroll">
         <table class="w-full text-sm border-collapse">
           <thead><tr class="bg-navy-950 text-white text-xs">
-            <th class="py-3 px-3 text-left">โครงการ / กิจกรรม</th><th class="py-3 px-2 text-left">เป้าหมาย</th><th class="py-3 px-2 text-right">งบประมาณ</th>
-            ${cols.map((c) => `<th class="py-3 px-2 text-right whitespace-nowrap">${c.label}</th>`).join('')}
+            ${columns.map((c, i) => th(c, i < 2 ? 'text-left' : 'text-right')).join('')}
           </tr></thead>
           <tbody class="divide-y divide-slate-100">${table}</tbody>
           <tfoot><tr class="bg-teal-50 font-bold text-navy-900">
@@ -226,13 +251,27 @@ function renderPlan() {
           </tr></tfoot>
         </table>
       </div>
+      <div class="lg:hidden sticky top-[53px] z-20 bg-navy-950 px-2 py-2 flex gap-1.5 overflow-x-auto">
+        ${columns.map((c) => sortButton(c, `shrink-0 px-3 min-h-[32px] rounded-full text-xs whitespace-nowrap ${c.key === sortKey ? 'bg-teal-600 text-white font-semibold' : 'bg-white/10 text-slate-200'}`)).join('')}
+      </div>
       <div class="lg:hidden divide-y divide-slate-100">${rows.map(({ node, kids }) => mobileItem(node, false) + kids.map((k) => mobileItem(k, true)).join('')).join('')}</div>`}
     </div>`;
 }
 function setPlan(key, value) {
   planView[key] = value;
   if (key === 'version') planView.quarter = 0;
+  // คอลัมน์รายไตรมาส/รายเดือนเปลี่ยนความหมายเมื่อสลับมุมมอง
+  if ((key === 'version' || key === 'quarter') && planView.sort.key.startsWith('c')) planView.sort = { key: '', dir: 1 };
   renderPlan();
+}
+function setPlanSort(key) {
+  const s = planView.sort;
+  planView.sort = s.key !== key ? { key, dir: 1 } : s.dir === 1 ? { key, dir: -1 } : { key: '', dir: 1 };
+  const box = document.querySelector('#plan-body .table-scroll');
+  const left = box ? box.scrollLeft : 0;
+  renderPlan();
+  const next = document.querySelector('#plan-body .table-scroll');
+  if (next) next.scrollLeft = left;
 }
 function togglePlan(id) {
   if (planView.closed.has(id)) planView.closed.delete(id); else planView.closed.add(id);
@@ -337,6 +376,13 @@ const findBudget = (project, activity) => actBudgets.find((b) => b.project === p
 const spendsOf = (project, activity) => spends.filter((x) => x.project === project && x.activity === activity);
 const spentOf = (project, activity) => sumOf(spendsOf(project, activity).map((x) => x.amount));
 const thDate = (d) => new Date(`${d}T00:00:00`).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
+
+function budgetFigures(project, activity) {
+  const b = findBudget(project, activity);
+  if (!b) return { budget: null, spent: null, left: null };
+  const spent = spentOf(project, activity);
+  return { budget: num(b.budget), spent, left: num(b.budget) - spent };
+}
 
 function budgetLine(project, activity) {
   const b = findBudget(project, activity);
@@ -625,47 +671,18 @@ function renderNoti() {
   });
   const next = extrasState === 'ok' ? calEvents().find((ev) => ev.start > todayBkk()) : null;
 
-  const alerts = document.getElementById('home-alerts');
-  if (alerts) {
-    const shown = list.length ? list.slice(0, 3) : next ? [next] : [];
-    alerts.innerHTML = shown.length ? `<div class="rounded-xl border border-amber-300 bg-amber-50 overflow-hidden">
-      <div class="px-4 py-2 flex justify-between items-center gap-2 text-xs font-semibold text-amber-800">
-        <span>แจ้งเตือนกำหนดดำเนินงาน${list.length ? ` · ${list.length} รายการ` : ''}</span>
-        ${list.length > 3 ? '<button type="button" onclick="toggleNoti()" class="underline">ดูทั้งหมด</button>' : ''}</div>
-      <div class="divide-y divide-amber-200 bg-white">${shown.map((ev) => eventRow(ev)).join('')}</div></div>` : '';
-  }
-
   const panel = document.getElementById('noti-panel');
   if (panel && !panel.classList.contains('hidden')) {
-    const ask = 'Notification' in window && Notification.permission === 'default';
     panel.innerHTML = `<div class="px-4 py-2.5 bg-navy-900 text-white text-sm font-bold flex justify-between">
         <span>แจ้งเตือน (ภายใน ${NOTI_DAYS} วัน)</span><button type="button" onclick="toggleNoti()" aria-label="ปิด">✕</button></div>
-      <div class="divide-y divide-slate-100 overflow-y-auto">${list.map((ev) => eventRow(ev)).join('') || `<p class="p-4 text-xs text-slate-500">ไม่มีกิจกรรมที่ใกล้ถึงกำหนด</p>${next ? eventRow(next) : ''}`}</div>
-      ${ask ? '<button type="button" onclick="allowNoti()" class="px-4 py-2.5 border-t border-slate-200 text-xs font-semibold text-teal-700">เปิดแจ้งเตือนบนเบราว์เซอร์นี้</button>' : ''}`;
+      <div class="divide-y divide-slate-100 overflow-y-auto">${list.map((ev) => eventRow(ev)).join('') || `<p class="p-4 text-xs text-slate-500">ไม่มีกิจกรรมที่ใกล้ถึงกำหนด</p>${next ? eventRow(next) : ''}`}</div>`;
   }
-  pushBrowserNoti(list);
 }
 
 function toggleNoti() {
+  if (window.closeMobileMenu) closeMobileMenu();
   document.getElementById('noti-panel').classList.toggle('hidden');
   renderNoti();
-}
-
-async function allowNoti() {
-  if (await Notification.requestPermission() !== 'granted') toast('เบราว์เซอร์ไม่อนุญาตการแจ้งเตือน', 'info');
-  renderNoti();
-}
-
-// เด้งแจ้งเตือนของเบราว์เซอร์วันละครั้ง เมื่อเปิดเว็บ (เบราว์เซอร์มือถือบางรุ่นไม่รองรับ)
-function pushBrowserNoti(list) {
-  if (!list.length || !('Notification' in window) || Notification.permission !== 'granted') return;
-  try {
-    if (localStorage.getItem('cdi-pcd-noti') === todayBkk()) return;
-    new Notification('CDI PCD · กำหนดดำเนินงาน', {
-      body: `${countdown(list[0]).text}: ${list[0].item.name}${list.length > 1 ? ` และอีก ${list.length - 1} รายการ` : ''}`,
-    });
-    localStorage.setItem('cdi-pcd-noti', todayBkk());
-  } catch { /* อุปกรณ์ไม่รองรับ ใช้กระดิ่งในเว็บแทน */ }
 }
 
 // ข้ามวันแล้วตัวเลขนับถอยหลังต้องเปลี่ยน แม้เปิดหน้าค้างไว้

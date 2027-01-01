@@ -84,6 +84,20 @@
     }
     .print-only { display: none; }
 
+    /* แคปซูลเรืองแสงบอกเมนูที่เลือก */
+    .nav-pill { position: absolute; top: 0; left: 0; z-index: -1; border-radius: 999px; opacity: 0; pointer-events: none;
+      transition: transform .45s cubic-bezier(.34, 1.4, .64, 1), width .3s, height .3s, opacity .2s; }
+    #mobile-pill { background: linear-gradient(135deg, #ccfbf1, #dbeafe);
+      box-shadow: 0 0 0 1.5px #2dd4bf, 0 0 14px 2px rgba(20, 184, 166, .55); }
+    #desktop-pill { border-radius: 14px; background: linear-gradient(135deg, rgba(45, 212, 191, .28), rgba(59, 130, 246, .22));
+      box-shadow: inset 0 0 0 1px rgba(94, 234, 212, .7), 0 0 16px 1px rgba(45, 212, 191, .45); }
+    @media (prefers-reduced-motion: reduce) { .nav-pill { transition: none; } }
+
+    /* ตารางที่เรียงลำดับได้: เลื่อนในกรอบโดยหัวตารางค้างอยู่ */
+    .table-scroll { overflow: auto; max-height: calc(100vh - 190px); max-height: calc(100dvh - 190px); }
+    .table-scroll thead th { position: sticky; top: 0; z-index: 5; background: #091a32; }
+    .table-scroll tfoot td { position: sticky; bottom: 0; z-index: 4; background: #f0fdfa; }
+
     /* สี 60-30-10 : พื้นสว่าง 60% / กรมท่า+เขียวเดิม 30% / ปุ่มหลักเขียวเรืองแสง 10% */
     /* ลำดับการ์ด : ความคืบหน้าภาพรวม > โครงการทั้งหมด > เสร็จสิ้น > รอดำเนินการ/ล่าช้า */
     .kpi { border: 1px solid #e2e8f0; border-top: 4px solid var(--c, #1e3a5f); background: #fff;
@@ -163,7 +177,10 @@
       </button>
     </div>
 
-    <nav id="desktop-nav" class="flex-1 p-3 space-y-1.5"></nav>
+    <nav id="desktop-nav" class="flex-1 p-3 relative isolate overflow-y-auto">
+      <span id="desktop-pill" class="nav-pill" aria-hidden="true"></span>
+      <div id="desktop-items" class="space-y-1.5"></div>
+    </nav>
 
     <div class="p-3 border-t border-white/10">
       <button
@@ -199,13 +216,11 @@
           <i data-lucide="bell" class="w-5 h-5"></i>
           <span data-noti-count class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-[10px] font-bold leading-[18px] text-center"></span>
         </button>
-      <button
-        id="auth-mobile"
-        type="button"
-        onclick="handleAuthAction()"
-        class="px-3 py-1.5 min-h-[36px] rounded-lg bg-white/10 text-xs
-          font-medium text-teal-300 whitespace-nowrap shrink-0"
-      ></button>
+      <button id="menu-mobile" type="button" onclick="toggleMobileMenu()" aria-label="เมนูตั้งค่าและเจ้าหน้าที่"
+        aria-expanded="false" aria-controls="mobile-menu"
+        class="w-10 h-10 rounded-lg bg-white/10 text-white flex items-center justify-center shrink-0">
+        <i data-lucide="menu" class="w-5 h-5"></i>
+      </button>
     </header>
 
     <!-- Banner -->
@@ -245,7 +260,6 @@
           <h2 class="text-lg sm:text-xl font-bold text-navy-900">หน้าแรก</h2>
           <p class="text-xs sm:text-sm text-slate-500">กรุณาเลือกรายการที่ต้องการ</p>
         </div>
-        <div id="home-alerts"></div>
         <div id="home-cards" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"></div>
         <div id="home-calendar" class="card-edge bg-white rounded-xl border border-slate-200 overflow-hidden"></div>
       </section>
@@ -533,7 +547,7 @@
           </button>
         </div>
 
-        <div id="tracking-body" class="bg-white rounded-xl border border-slate-200 overflow-hidden"></div>
+        <div id="tracking-body" class="bg-white rounded-xl border border-slate-200 overflow-clip"></div>
       </section>
 
       <!-- VIEW 3: INLINE FORM -->
@@ -662,13 +676,19 @@
     </footer>
   </div>
 
+  <div id="mobile-menu" class="no-print lg:hidden hidden fixed right-3 top-14 z-[45] w-64 p-1.5
+    bg-white rounded-2xl border border-slate-200 shadow-2xl"></div>
+
   <!-- Mobile Bottom Navigation -->
   <nav
     id="mobile-nav"
     aria-label="แถบนำทางมือถือ"
-    class="no-print lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white
-      border-t border-slate-200 px-1 py-1 grid grid-cols-7 gap-0.5"
-  ></nav>
+    class="no-print lg:hidden fixed bottom-0 inset-x-0 z-40 isolate bg-white border-t border-slate-200 px-1.5 pt-1.5"
+    style="padding-bottom: max(.375rem, env(safe-area-inset-bottom))"
+  >
+    <span id="mobile-pill" class="nav-pill" aria-hidden="true"></span>
+    <div id="mobile-items" class="grid grid-cols-6 gap-px min-[360px]:gap-1 max-w-2xl mx-auto"></div>
+  </nav>
 
   <!-- Detail Modal -->
   <div
@@ -924,7 +944,7 @@
       { id: 'tracking', label: 'ติดตามความคืบหน้า', short: 'ติดตาม', icon: 'clipboard-list' },
       { id: 'plan', label: 'งบประมาณแผนยุทธศาสตร์', short: 'งบแผน', icon: 'wallet' },
       { id: 'bpm', label: 'งบประมาณและการเบิกจ่าย (จาก BPM)', short: 'BPM', icon: 'receipt' },
-      { id: 'form', label: 'กรอกแบบฟอร์ม', short: 'กรอกฟอร์ม', icon: 'file-plus-2' },
+      { id: 'form', label: 'กรอกแบบฟอร์ม', short: 'กรอกแบบฟอร์ม', icon: 'file-plus-2' },
       { id: 'settings', label: 'ตั้งค่า (หลังบ้าน)', short: 'ตั้งค่า', icon: 'settings' },
     ];
     const RLS_SQL = [
@@ -1055,32 +1075,78 @@
     }
 
     function renderNavigation() {
-      document.getElementById('desktop-nav').innerHTML = TABS.map((t) => {
+      document.getElementById('desktop-items').innerHTML = TABS.map((t) => {
         const act = currentTab === t.id;
-        return `<button type="button" onclick="switchTab('${t.id}')" title="${esc(t.label)}"
-          class="sb-btn w-full flex items-center gap-3 px-3.5 py-2.5 min-h-[44px] rounded-xl text-sm font-medium
-          ${t.id === 'form' ? 'btn-main my-2' : act ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white'}">
+        return `<button type="button" onclick="switchTab('${t.id}')" title="${esc(t.label)}" data-tab="${t.id}" ${act ? 'aria-current="page"' : ''}
+          class="sb-btn w-full flex items-center gap-3 px-3.5 py-2.5 min-h-[44px] rounded-xl text-sm font-medium transition-colors
+          ${act ? 'text-white font-semibold' : 'text-slate-300 hover:bg-white/10 hover:text-white'}">
           <i data-lucide="${t.icon}" class="w-5 h-5 shrink-0"></i>
           <span class="sb-hide text-left leading-snug">${esc(t.label)}</span>
         </button>`;
       }).join('');
 
-      document.getElementById('mobile-nav').innerHTML = TABS.map((t) => {
+      // หน้าตั้งค่าย้ายไปอยู่ในเมนูสามขีด
+      document.getElementById('mobile-items').innerHTML = TABS.filter((t) => t.id !== 'settings').map((t) => {
         const act = currentTab === t.id;
-        return `<button type="button" onclick="switchTab('${t.id}')"
-          class="flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-medium
-          ${t.id === 'form' ? 'btn-main mb-1' : act ? 'text-navy-900 bg-slate-100 font-semibold' : 'text-slate-500'}">
-          <i data-lucide="${t.icon}" class="w-4 h-4 mb-0.5"></i>
-          <span class="truncate">${esc(t.short)}</span>
+        return `<button type="button" onclick="switchTab('${t.id}')" data-tab="${t.id}" ${act ? 'aria-current="page"' : ''}
+          class="min-w-0 min-h-[48px] md:min-h-[56px] flex flex-col items-center justify-center px-0.5 py-1.5 rounded-full text-[9px] min-[360px]:text-[11px] md:text-sm font-medium transition-colors
+          ${act ? 'text-teal-800 font-bold' : 'text-slate-500'}">
+          <i data-lucide="${t.icon}" class="w-5 h-5 md:w-6 md:h-6 mb-0.5"></i>
+          <span class="max-w-full text-center leading-tight">${esc(t.short).replace('แบบฟอร์ม', '<wbr>แบบฟอร์ม')}</span>
         </button>`;
       }).join('');
+
+      const row = 'w-full flex items-center gap-3 px-3.5 min-h-[48px] rounded-xl text-sm font-medium text-left';
+      document.getElementById('mobile-menu').innerHTML = `
+        <button type="button" onclick="closeMobileMenu();switchTab('settings')"
+          class="${row} ${currentTab === 'settings' ? 'bg-teal-50 text-teal-800 font-bold' : 'text-navy-900 hover:bg-slate-50'}">
+          <i data-lucide="settings" class="w-5 h-5"></i>ตั้งค่า (หลังบ้าน)</button>
+        <button type="button" onclick="closeMobileMenu();handleAuthAction()" class="${row} text-navy-900 hover:bg-slate-50">
+          <i data-lucide="${isStaff ? 'log-out' : 'lock'}" class="w-5 h-5"></i>${isStaff ? 'ออกจากระบบเจ้าหน้าที่' : 'เข้าสู่ระบบเจ้าหน้าที่'}</button>`;
 
       document.getElementById('auth-desktop').innerHTML = isStaff
         ? '<i data-lucide="log-out" class="w-4 h-4 shrink-0"></i><span class="sb-hide">ออกจากระบบ</span>'
         : '<i data-lucide="lock" class="w-4 h-4 shrink-0"></i><span class="sb-hide">เข้าสู่ระบบเจ้าหน้าที่</span>';
-      document.getElementById('auth-mobile').textContent = isStaff ? 'ออกจากระบบ' : 'เจ้าหน้าที่';
       if (window.lucide) lucide.createIcons();
+      movePills();
     }
+
+    // เลื่อนแคปซูลไปใต้เมนูที่เลือก (ตัวแคปซูลอยู่นอกส่วนที่วาดใหม่ จึงเลื่อนได้ลื่น)
+    function movePills() {
+      ['desktop', 'mobile'].forEach((where) => {
+        const pill = document.getElementById(`${where}-pill`);
+        const btn = document.querySelector(`#${where}-items [data-tab="${currentTab}"]`);
+        if (!btn || !btn.offsetWidth) { pill.style.opacity = '0'; return; }
+        const nav = pill.parentElement.getBoundingClientRect();
+        const box = btn.getBoundingClientRect();
+        const scroll = pill.parentElement.scrollTop;
+        pill.style.opacity = '1';
+        pill.style.width = `${box.width}px`;
+        pill.style.height = `${box.height}px`;
+        pill.style.transform = `translate(${box.left - nav.left}px, ${box.top - nav.top + scroll - (where === 'mobile' ? 1 : 0)}px)`;
+      });
+    }
+    // จัดตำแหน่งใหม่เมื่อหมุนจอ ย่อ/ขยายหน้าต่าง หรือพับแถบเมนู
+    if (window.ResizeObserver) {
+      const watch = new ResizeObserver(() => movePills());
+      document.addEventListener('DOMContentLoaded', () => {
+        watch.observe(document.getElementById('desktop-items'));
+        watch.observe(document.getElementById('mobile-items'));
+      });
+    }
+
+    function toggleMobileMenu(force) {
+      const menu = document.getElementById('mobile-menu');
+      const open = force ?? menu.classList.contains('hidden');
+      menu.classList.toggle('hidden', !open);
+      document.getElementById('menu-mobile').setAttribute('aria-expanded', open);
+      if (open) document.getElementById('noti-panel')?.classList.add('hidden');
+    }
+    function closeMobileMenu() { toggleMobileMenu(false); }
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#mobile-menu, #menu-mobile')) closeMobileMenu();
+    });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMobileMenu(); });
 
     // Build unified non-overlapping data model from locked catalog + records
     function buildPortfolioModel() {
@@ -2409,6 +2475,9 @@
       pct: (x) => x.pct,
       status: (x) => SORT_STATUS[x.status] ?? 9,
       manage: (x) => (x.raw ? 1 : 0),
+      budget: (x) => x.money.budget,
+      spent: (x) => x.money.spent,
+      left: (x) => x.money.left,
     };
     let trackSort = { key: '', dir: 1 };
 
@@ -2418,13 +2487,18 @@
       const x = f(a);
       const y = f(b);
       if (trackSort.key === 'date' && !x !== !y) return x ? -1 : 1; // ยังไม่มีรายงานอยู่ท้ายเสมอ
+      if ((x === null) !== (y === null)) return x === null ? 1 : -1; // ยังไม่กรอกงบอยู่ท้ายเสมอ
+      if (x === null) return 0;
       const c = typeof x === 'number' ? x - y : String(x).localeCompare(String(y), 'th', { numeric: true });
       return (c || a.pct - b.pct) * trackSort.dir;
     }
 
     function setTrackSort(key) {
       trackSort = { key, dir: trackSort.key === key && trackSort.dir === 1 ? -1 : 1 };
+      const left = document.querySelector('#tracking-body .table-scroll')?.scrollLeft || 0;
       renderTracking();
+      const box = document.querySelector('#tracking-body .table-scroll');
+      if (box) box.scrollLeft = left;
     }
 
     function sortBtn(key, label) {
@@ -2501,6 +2575,11 @@
         (ef === 'all' || x.exec === ef)
       ));
 
+      list.forEach((x) => {
+        x.money = window.budgetFigures
+          ? budgetFigures(x.title, x.raw ? x.raw.activity : x.rawActivity)
+          : { budget: null, spent: null, left: null };
+      });
       list.sort(compareTracking);
 
       const mount = document.getElementById('tracking-body');
@@ -2540,12 +2619,13 @@
       }).join('');
 
       mount.innerHTML = `
-        <div class="overflow-x-auto">
+        <div class="table-scroll">
           <table class="w-full text-left border-collapse text-sm">
             <thead>
               <tr class="bg-navy-950 text-white text-xs">
-                ${sortTh('py-3 px-4', ['title', 'activity', 'date'],
-                  `${sortBtn('title', 'โครงการ')} / ${sortBtn('activity', 'กิจกรรม')} / ${sortBtn('date', 'วัน-เวลาอัปเดต')}`)}
+                ${sortTh('py-2 px-4 min-w-[260px]', ['title', 'activity', 'date', 'budget', 'spent', 'left'],
+                  `<div class="flex flex-wrap items-center gap-x-1">${sortBtn('title', 'โครงการ')} / ${sortBtn('activity', 'กิจกรรม')} / ${sortBtn('date', 'วัน-เวลาอัปเดต')} /
+                   <span class="inline-flex items-center gap-x-1 whitespace-nowrap">${sortBtn('budget', 'งบ')}-${sortBtn('spent', 'เบิกจ่าย')}-${sortBtn('left', 'เหลือ')}</span></div>`)}
                 ${sortTh('py-3 px-3', ['dept'], sortBtn('dept', 'กลุ่มงาน'))}
                 ${sortTh('py-3 px-3', ['pct'], sortBtn('pct', 'ความคืบหน้า / คงเหลือ'))}
                 ${sortTh('py-3 px-3', ['status'], sortBtn('status', 'สถานะ'))}
